@@ -7,6 +7,8 @@
   every app keeps its own logo, u pick how it looks.
 </p>
 
+<p align="center"><sub>made with claude. claude manages the file uploads here.</sub></p>
+
 <p align="center">
   <a href="https://github.com/gorinorisayori/sayorcons/releases/latest"><b>download</b></a> &nbsp;·&nbsp;
   <a href="#styles">styles</a> &nbsp;·&nbsp;
@@ -93,4 +95,4 @@ this is a fan project. it's not made by or connected to team salvato.
 
 doki doki literature club, sayori and her room belong to [team salvato](https://teamsalvato.com). the other art belongs to the ppl who drew it. if something here is urs and u want credit or want it gone, open an issue.
 
-made by [gorinorisayori](https://github.com/gorinorisayori) with claude.
+made by [gorinorisayori](https://github.com/gorinorisayori) with [claude](https://claude.com/claude-code). claude also manages the file uploads on this repo.
