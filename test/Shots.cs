@@ -41,9 +41,26 @@ static class Shots {
     static IEnumerable<DependencyObject> Kids(DependencyObject o) { for (int i = 0; i < VisualTreeHelper.GetChildrenCount(o); i++) { DependencyObject k = VisualTreeHelper.GetChild(o, i); yield return k; foreach (DependencyObject d in Kids(k)) yield return d; } }
     static bool Idle() { return !(bool)Get("busy"); }
 
+    /// <summary>records the icon area while it runs and saves it as a looping gif.</summary>
+    static void Film(string name, int frames, int gap, Action start) {
+      FrameworkElement stage = F<Border>("Stage"); List<BitmapSource> film = new List<BitmapSource>(); double k = .8; start();
+      for (int i = 0; i < frames; i++) { RenderTargetBitmap b = new RenderTargetBitmap((int)(Ui.ActualWidth * k), (int)(Ui.ActualHeight * k), 96 * k, 96 * k, PixelFormats.Pbgra32); b.Render(Ui); Rect r = stage.TransformToAncestor(Ui).TransformBounds(new Rect(0, 0, stage.ActualWidth, Math.Min(stage.ActualHeight, 404))); film.Add(new CroppedBitmap(b, new Int32Rect((int)(r.X * k) + 1, (int)(r.Y * k) + 1, (int)(r.Width * k) - 2, (int)(r.Height * k) - 2))); Wait(gap); }
+      using (FileStream f = File.Create(Path.Combine(outDir, name + ".gif"))) {
+        for (int i = 0; i < film.Count; i++) {
+          GifBitmapEncoder e = new GifBitmapEncoder(); e.Frames.Add(BitmapFrame.Create(film[i])); MemoryStream m = new MemoryStream(); e.Save(m); byte[] d = m.ToArray(); int p = 13, tab = (d[10] & 0x80) != 0 ? 3 << ((d[10] & 7) + 1) : 0; byte[] pal = new byte[tab]; Array.Copy(d, 13, pal, 0, tab); p += tab;
+          if (i == 0) { byte[] head = new byte[13]; Array.Copy(d, head, 13); head[10] = 0x70; head[11] = head[12] = 0; f.Write(head, 0, 13); f.Write(new byte[] { 0x21, 0xFF, 11, 78, 69, 84, 83, 67, 65, 80, 69, 50, 46, 48, 3, 1, 0, 0, 0 }, 0, 19); }
+          while (d[p] == 0x21) { p += 2; while (d[p] != 0) p += d[p] + 1; p++; }
+          int delay = i == film.Count - 1 ? 220 : i == 0 ? 90 : 7; f.Write(new byte[] { 0x21, 0xF9, 4, 4, (byte)delay, (byte)(delay >> 8), 0, 0 }, 0, 8);
+          bool own = (d[p + 9] & 0x80) != 0; byte[] desc = new byte[10]; Array.Copy(d, p, desc, 0, 10); p += 10; if (own) { tab = 3 << ((desc[9] & 7) + 1); pal = new byte[tab]; Array.Copy(d, p, pal, 0, tab); p += tab; } int bits = 0; while (3 << (bits + 1) < tab) bits++; desc[9] = (byte)(0x80 | bits); f.Write(desc, 0, 10); f.Write(pal, 0, tab);
+          int q = p + 1; while (d[q] != 0) q += d[q] + 1; f.Write(d, p, q - p + 1); }
+        f.WriteByte(0x3B); }
+      Console.WriteLine("gif " + name + " " + film.Count + " frames"); }
+
     public static void Run(string which) {
       only = which;
-      bool readme = which == "readme"; if (readme) { Wear("pink glass"); Snap("pink-glass"); only = "shop"; }
+      bool readme = which == "readme"; if (readme) {
+        Wear("pink glass"); Snap("pink-glass"); Film("cut", 46, 45, delegate { Click("BtnApply"); }); Until(Idle, 20000); if (F<Grid>("Ask").IsVisible) Click("AskNo"); Click("BtnRestore"); Until(Idle, 20000); Wait(500);
+        TileVm r = F<ListBox>("TileList").Items.Cast<TileVm>().First(x => x.Name == "registry"); Pick(r); Do(w, "FixCut"); CutEditor c = F<CutEditor>("Brush"); c.Mode(false); Do(c, "Push"); c.Stroke(new Point(40, 180), new Point(120, 225)); Do(c, "Draw"); Do(c, "Preview"); Snap("brush"); c.Close(); only = "shop"; }
       if (Want("window")) { Snap("window"); foreach (string p in new[] { "pink glass", "liquid glass", "blossom", "just the logo" }) { Wear(p); Snap("style-" + p.Replace(' ', '-')); } Wear("midnight"); }
       if (Want("error")) {
         string bad = Path.Combine(tmpDir, "broken.rope"); File.WriteAllText(bad, "{ not a rope at all"); string before = L.ToRope();

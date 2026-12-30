@@ -1,44 +1,83 @@
-# sayorcons
+<p align="center">
+  <img src="docs/banner.png" alt="sayorcons, cute icons for every shortcut">
+</p>
 
-a sayori themed program that gives all ur windows shortcuts new icons. every app keeps its own logo, u pick how it looks.
+<p align="center">
+  a sayori themed windows program that gives all ur shortcuts new icons.<br>
+  every app keeps its own logo, u pick how it looks.
+</p>
 
-![sayorcons](docs/pink-glass.png)
+<p align="center">
+  <a href="https://github.com/gorinorisayori/sayorcons/releases/latest"><b>download</b></a> &nbsp;·&nbsp;
+  <a href="#styles">styles</a> &nbsp;·&nbsp;
+  <a href="#workshop">workshop</a> &nbsp;·&nbsp;
+  <a href="#good-to-know">good to know</a>
+</p>
+
+<p align="center">
+  <img src="docs/cut.gif" alt="icons getting cut and swapped one by one">
+</p>
 
 ## get it
 
-1. grab `sayorcons.exe` from [releases](https://github.com/gorinorisayori/sayorcons/releases)
-2. open it. nothing to install, it's one file (windows 10 / 11)
+1. download `sayorcons.exe` from [releases](https://github.com/gorinorisayori/sayorcons/releases/latest)
+2. open it. it's one file for windows 10 / 11, nothing to install
 3. pick a style, tick the icons u want, hit apply
 
-windows might say "unknown publisher" cuz the exe isn't signed.
+changed ur mind? hit "put originals back" and they're exactly how they were.
 
-## what it does
+> windows might say "unknown publisher" cuz the exe isn't signed. if u don't trust it, [build it urself](#build-it), it takes one command.
 
-- frosted glass, liquid glass, 10 shapes, 6 patterns, tint, glow, outlines, sparkles, scanlines n more
-- 3 layers like a drawing app: bg / glass, logo, tint + effects. each has its own opacity and on/off
-- cuts the logo out of game covers by itself, and flags the ones it can't do cleanly
-- "fix the cut": paint parts back in or erase them, like canva's bg remover
-- any icon can have its own style or its own pic
-- puts the originals back whenever u want, exactly how they were
+## what it looks like
+
+![the whole window with pink glass icons](docs/pink-glass.png)
+
+## styles
+
+![all the built in styles](docs/styles.png)
+
+pick one and change whatever u want. it works like a drawing app with 3 layers, each one has its own opacity and on/off eye:
+
+| layer | what's in it |
+| --- | --- |
+| **tint + effects** | tint, hue, saturation, contrast, sparkles, scanlines, grain, dark edges |
+| **logo** | recolor, size, rotate, move, flip, outline, glow, shadow |
+| **bg / glass** | 10 shapes, frosted or liquid glass, colors, 6 patterns, border, shadow, ur own pic |
+
+any icon can also have its own style, so the rest stays the same.
+
+## fix the cut
+
+![painting on an icon to fix its cut](docs/brush.png)
+
+sayorcons cuts the logo out of game covers by itself, and puts a lil "!" on the ones it's not sure about. for those there's a brush: bring parts back, erase leftovers, or do a whole color area in one click. u can also just give it ur own pic.
 
 ## .rope files
 
-a `.rope` is one lil text file with a whole style in it: every setting, a name, who made it and a preview pic. drag one onto the window to import it, or hit export to share urs.
+a `.rope` is a whole style in one lil text file: every setting, a name, who made it and a preview pic.
+
+- **import:** hit import .rope, or drag the file onto the window
+- **export:** hit export .rope, then send the file to whoever u want
+
+if a `.rope` is broken, sayori gets grumpy and tells u what went wrong. nothing on ur pc changes.
 
 ## workshop
 
-![workshop](docs/workshop.png)
+![the workshop with featured styles](docs/workshop.png)
 
-styles from other ppl, right inside the program. wanna add urs? see [workshop](workshop/README.md).
+styles from other ppl, right inside the program. hit "get it" and it's in ur ropes.
+
+wanna add urs? [here's how](workshop/README.md).
 
 ## good to know
 
 - it only changes shortcuts (`.lnk` and `.url`), never the programs themselves
-- the start button and apps that are pinned without a shortcut can't be changed. "save icons as pngs" gives u the pics for other tools
-- the taskbar needs a refresh to show new icons, there's a button for it. it restarts explorer, so open folder windows close
-- it only goes online when u open the workshop, and it only talks to github
-- its stuff lives in `%USERPROFILE%\.sayorcons`. put the originals back before deleting that
-- got the riffic + aller fonts? drag them onto the window and it uses them
+- it can't change the start button or apps that don't have a shortcut. "save icons as pngs" gives u the pics for other tools
+- the taskbar shows the new icons after a refresh, there's a button for it. it restarts explorer, so open folder windows close
+- windows asks for permission if a shortcut is shared by every user on the pc
+- it only goes online when u open the workshop, and only talks to github
+- its files are in `%USERPROFILE%\.sayorcons`. put the originals back before u delete that folder
+- want the ddlc font in it? download riffic free and drag the font or its zip onto the window
 
 ## build it
 
@@ -46,10 +85,12 @@ styles from other ppl, right inside the program. wanna add urs? see [workshop](w
 powershell -ExecutionPolicy Bypass -File build.ps1
 ```
 
-uses the c# compiler that already comes with windows. add `-Test` to run the engine test, and `test\shots.ps1` clicks through the whole window. both only touch copies of ur shortcuts.
+it uses the c# compiler that already comes with windows. add `-Test` to test the engine, or run `test\shots.ps1` to click through the whole window. both only touch copies of ur shortcuts.
 
 ## credits
 
-fan made, not made by or connected to team salvato. doki doki literature club, sayori and the room background belong to [team salvato](https://teamsalvato.com). the other pics belong to the artists who drew them. if one is urs and u want it gone or credited, open an issue.
+this is a fan project. it's not made by or connected to team salvato.
 
-made with claude.
+doki doki literature club, sayori and her room belong to [team salvato](https://teamsalvato.com). the other art belongs to the ppl who drew it. if something here is urs and u want credit or want it gone, open an issue.
+
+made by [gorinorisayori](https://github.com/gorinorisayori) with claude.
