@@ -1,10 +1,14 @@
 <p align="center">
-  <img src="docs/banner.png" alt="sayorcons, cute icons for every shortcut">
+  <img src="docs/banner.png" alt="sayorcons, any style for every shortcut">
 </p>
 
 <p align="center">
-  a sayori themed windows program that gives all ur shortcuts new icons.<br>
-  every app keeps its own logo, u pick how it looks.
+  make ur own icons for every windows shortcut, in any style u want.<br>
+  dark, glass, colorful, minimal, whatever. every app keeps its own logo.
+</p>
+
+<p align="center">
+  the program itself is sayori themed, ur icons don't have to be.
 </p>
 
 <p align="center"><sub>made with claude. claude manages the file uploads here.</sub></p>
@@ -79,7 +83,7 @@ wanna add urs? [here's how](workshop/README.md).
 - windows asks for permission if a shortcut is shared by every user on the pc
 - it only goes online when u open the workshop, and only talks to github
 - its files are in `%USERPROFILE%\.sayorcons`. put the originals back before u delete that folder
-- want the ddlc font in it? download riffic free and drag the font or its zip onto the window
+- want the ddlc fonts in it? download riffic free and aller, then drag the zips onto the window
 
 ## build it
 
@@ -91,7 +95,7 @@ it uses the c# compiler that already comes with windows. add `-Test` to test the
 
 ## credits
 
-this is a fan project. it's not made by or connected to team salvato.
+the program's look is fan made. it's not made by or connected to team salvato.
 
 doki doki literature club, sayori and her room belong to [team salvato](https://teamsalvato.com). the other art belongs to the ppl who drew it. if something here is urs and u want credit or want it gone, open an issue.
 

@@ -129,6 +129,7 @@ namespace Sayorcons
             F<ColumnDefinition>("PhotoCol").Width = new GridLength(wide ? 236 : 150);
             F<Polaroid>("PhotoBox").Visibility = wide ? Visibility.Visible : Visibility.Hidden;
             F<TextBlock>("ShowOn").Visibility = wide ? Visibility.Visible : Visibility.Collapsed;
+            F<TextBlock>("SearchHint").Text = wide ? "find an icon" : "find";
             F<Button>("BtnAll").Content = wide ? "tick all" : "all"; F<Button>("BtnNone").Content = wide ? "untick all" : "none"; F<Button>("BtnAdd").Content = wide ? "add shortcut" : "add";
             Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(delegate
             {
