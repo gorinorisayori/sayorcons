@@ -51,7 +51,7 @@ namespace Sayorcons
         public MainWindow(Library library)
         {
             lib = library;
-            Version ver = typeof(MainWindow).Assembly.GetName().Version; Title = "sayorcons " + ver.Major + "." + ver.Minor; Width = Math.Min(1320, SystemParameters.WorkArea.Width - 20); Height = Math.Min(880, SystemParameters.WorkArea.Height - 20); MinWidth = 1080; MinHeight = 690;
+            Version ver = typeof(MainWindow).Assembly.GetName().Version; Title = "sayorcons " + ver.Major + "." + ver.Minor + (ver.Build > 0 ? "." + ver.Build : ""); Width = Math.Min(1320, SystemParameters.WorkArea.Width - 20); Height = Math.Min(880, SystemParameters.WorkArea.Height - 20); MinWidth = 1080; MinHeight = 690;
             WindowStartupLocation = WindowStartupLocation.CenterScreen; Background = Ui.B("#FFC9E3"); AllowDrop = true;
             using (Stream s = Asset("Ui.xaml")) ui = (FrameworkElement)XamlReader.Load(s);
             Content = ui;
@@ -102,6 +102,7 @@ namespace Sayorcons
             DoubleAnimation da = new DoubleAnimation(0, -72, TimeSpan.FromSeconds(9)); da.RepeatBehavior = RepeatBehavior.Forever; Timeline.SetDesiredFrameRate(da, 30);
             Action go = delegate { if (Ui.Motion) { drift.BeginAnimation(TranslateTransform.XProperty, da); drift.BeginAnimation(TranslateTransform.YProperty, da); } };
             Activated += delegate { go(); };
+            Activated += delegate { LookAgain(); }; DispatcherTimer again = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) }; again.Tick += delegate { if (tab == Library.Taskbar && WindowState != WindowState.Minimized) LookAgain(); }; again.Start(); Closed += delegate { again.Stop(); };
             Deactivated += delegate { drift.BeginAnimation(TranslateTransform.XProperty, null); drift.BeginAnimation(TranslateTransform.YProperty, null); };
 
             // the frost only shows behind panels
@@ -287,6 +288,18 @@ namespace Sayorcons
             Fit();
             if (Library.Boxed && !IgnoreBox) Talk("psst, another app opened me, and then windows hides my changes. close me and open sayorcons.exe from file explorer.", "worry");
             Scan(null);
+        }
+
+        bool looking;
+        /// <summary>picks up anything that got pinned, added or removed while the window was open.</summary>
+        void LookAgain()
+        {
+            if (busy || looking || adding || !loaded || F<Grid>("Apps").IsVisible) return; looking = true; HashSet<string> had = new HashSet<string>(tiles.SelectMany(t => new Shortcut[] { t.S }.Concat(t.S.Twins)).Select(s => s.Path), StringComparer.OrdinalIgnoreCase);
+            OnSta(delegate
+            {
+                bool changed = false; try { changed = !had.SetEquals(lib.Scan().SelectMany(s => new Shortcut[] { s }.Concat(s.Twins)).Select(s => s.Path)); } catch (Exception) { }
+                Dispatcher.BeginInvoke(new Action(delegate { looking = false; if (busy || adding) return; if (changed) Scan(null); }));
+            });
         }
 
         bool kept;
@@ -1045,7 +1058,7 @@ namespace Sayorcons
         {
             F<Border>("Missing").Visibility = tab == Library.Taskbar && all.Count > 0 && F<TextBox>("Search").Text.Trim().Length == 0 ? Visibility.Visible : Visibility.Collapsed; if (all.Count == 0) return;
             List<AppVm> missing = all.Where(a => !a.Old).ToList(); F<Button>("BtnMissing").Visibility = missing.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-            if (missing.Count == 0) { F<TextBlock>("MissingText").Text = string.Join(" + ", all.Select(a => a.Name)) + (all.Count == 1 ? " is" : " are") + " still pinned the normal way. hit apply, unpin the old icon, then open " + (all.Count == 1 ? "it from its" : "them from their") + " desktop shortcut"; return; }
+            if (missing.Count == 0) { F<TextBlock>("MissingText").Text = string.Join(" + ", all.Select(a => a.Name)) + (all.Count == 1 ? " is" : " are") + " still pinned the normal way. hit apply, unpin the old icon, then pin " + (all.Count == 1 ? "its" : "their") + " new desktop shortcut"; return; }
             string who = missing[0].Name; if (missing.Count == 2) who += " and " + missing[1].Name; else if (missing.Count > 2) who += ", " + missing[1].Name + " and " + (missing.Count - 2) + " more";
             F<TextBlock>("MissingText").Text = who + (missing.Count == 1 ? " is" : " are") + " on ur taskbar with no shortcut, so i can't change " + (missing.Count == 1 ? "it" : "them") + " yet"; F<Button>("BtnMissing").Content = missing.Count == 1 ? "add it" : "add them";
         }
@@ -1090,7 +1103,7 @@ namespace Sayorcons
             if (adding) return;
             F<Grid>("Apps").Visibility = Visibility.Collapsed; if (madeFor.Count == 0) return;
             string who = madeFor.Count == 1 ? madeFor[0] : madeFor.Count + " apps"; madeFor.Clear(); tabs[Library.Desktop].IsChecked = true;
-            Scan(delegate { Talk(who + (who.EndsWith(" apps") ? " are" : " is") + " in the list now! hit apply. store apps that are open change right away. open them from their new desktop shortcut so it stays.", "happy"); });
+            Scan(delegate { Talk(who + (who.EndsWith(" apps") ? " are" : " is") + " in the list now! hit apply. store apps that are open change right away. then pin them to the taskbar so it stays.", "happy"); });
         }
 
         static bool IsExe(string f) { return f.EndsWith(".exe", StringComparison.OrdinalIgnoreCase); }

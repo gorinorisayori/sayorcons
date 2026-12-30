@@ -80,7 +80,7 @@ wanna add urs? [here's how](workshop/README.md).
 - it only changes shortcuts (`.lnk` and `.url`) and which taskbar button they go with, never the programs themselves
 - store apps (like calculator) and plain `.exe` files don't come with a shortcut. "add an app" makes one on ur desktop, or drag the `.exe` onto the window
 - the taskbar only shows new pics after u hit "refresh it" (it restarts explorer, so open folder windows close). no repinning needed
-- store apps need a tiny bit more: hit apply while the app's open and it changes right away. after that open it from its new desktop shortcut, cuz opened any other way it has its normal icon
+- store apps need a tiny bit more: hit apply while the app's open and it changes right away. after that pin its new shortcut and open it from there, cuz opened any other way it has its normal icon
 - icons can go up to 150%, but windows gives each one a fixed square, so the edges get cut off when they're too big
 - it can't change the start button. "save icons as pngs" gives u the pics for other tools
 - windows asks for permission if a shortcut is shared by every user on the pc

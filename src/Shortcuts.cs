@@ -194,6 +194,7 @@ namespace Sayorcons
         public string Path, Name, Group, Key;
         public bool Themed;
         public Img Source;      // the original icon, never the themed one
+        public readonly List<Shortcut> Twins = new List<Shortcut>();      // windows keeps a second hidden file for some pins (steam). same app, so it changes along
     }
 
     /// <summary>where a shortcut's icon pointed before we changed it.</summary>
@@ -308,6 +309,17 @@ namespace Sayorcons
             HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (KeyValuePair<string, string> pl in Places) Walk(pl.Value, pl.Key, Deep(pl), l, seen);
             foreach (string p in Data.Added) if (File.Exists(p)) Add(p, Added, l, seen);
+            string hidden = "\\" + HiddenPins + "\\";
+            foreach (Shortcut s in l.Where(x => x.Group == Taskbar && x.Path.IndexOf(hidden, StringComparison.OrdinalIgnoreCase) >= 0).ToList())
+            {
+                try
+                {
+                    string to = ShortcutFile.GetTarget(s.Path);
+                    Shortcut main = string.IsNullOrEmpty(to) ? null : l.FirstOrDefault(x => x != s && x.Group == Taskbar && x.Name.Equals(s.Name, StringComparison.OrdinalIgnoreCase) && string.Equals(ShortcutFile.GetTarget(x.Path), to, StringComparison.OrdinalIgnoreCase));
+                    if (main != null) { main.Twins.Add(s); main.Twins.AddRange(s.Twins); l.Remove(s); }
+                }
+                catch (Exception) { }
+            }
             return l;
         }
 
@@ -336,6 +348,11 @@ namespace Sayorcons
         }
 
         public void LoadSource(Shortcut s)
+        {
+            LoadOne(s); foreach (Shortcut t in s.Twins) { LoadOne(t); if (t.Themed) s.Themed = true; }
+        }
+
+        void LoadOne(Shortcut s)
         {
             string saved = System.IO.Path.Combine(Originals, s.Key + ".png");
             bool ours = false;
@@ -379,6 +396,9 @@ namespace Sayorcons
         /// </summary>
         public Result Apply(IList<KeyValuePair<Shortcut, byte[]>> items, Action<string, bool> step)
         {
+            HashSet<string> extra = new HashSet<string>(items.SelectMany(k => k.Key.Twins).Select(t => t.Key)); Action<string, bool> tell = step;
+            items = items.SelectMany(k => new Shortcut[] { k.Key }.Concat(k.Key.Twins).Select(x => new KeyValuePair<Shortcut, byte[]>(x, k.Value))).ToList(); foreach (KeyValuePair<Shortcut, byte[]> k in items) if (extra.Contains(k.Key.Key) && k.Key.Source == null) LoadOne(k.Key);
+            if (tell != null) step = delegate(string key, bool ok) { if (!extra.Contains(key)) tell(key, ok); };
             Result res = new Result();
             List<Job> admin = new List<Job>();
             foreach (KeyValuePair<Shortcut, byte[]> kv in items)
@@ -400,6 +420,7 @@ namespace Sayorcons
             foreach (Job j in admin) if (res.Done.Contains(j.S.Key)) j.S.Themed = true;
             Save();
             Notify(items.Select(k => k.Key.Path));
+            foreach (string t in extra) res.Done.Remove(t);
             return res;
         }
 
@@ -423,13 +444,15 @@ namespace Sayorcons
 
         public Result Restore(IList<Shortcut> items, Action<string, bool> step)
         {
+            HashSet<string> extra = new HashSet<string>(items.SelectMany(x => x.Twins).Select(t => t.Key)); Action<string, bool> tell = step; items = items.SelectMany(x => new Shortcut[] { x }.Concat(x.Twins)).ToList();
+            if (tell != null) step = delegate(string key, bool ok) { if (!extra.Contains(key)) tell(key, ok); };
             Result res = new Result();
             List<Job> admin = new List<Job>();
             List<string> touched = new List<string>();
             foreach (Shortcut s in items)
             {
                 Backup b;
-                if (!Data.Backups.TryGetValue(s.Key, out b)) continue;
+                if (!Data.Backups.TryGetValue(s.Key, out b)) { s.Themed = false; continue; }
                 try
                 {
                     touched.Add(s.Path);
@@ -446,6 +469,7 @@ namespace Sayorcons
             foreach (Job j in admin) if (res.Done.Contains(j.S.Key)) Forget(j.S, null);
             Save();
             Notify(touched);
+            foreach (string t in extra) res.Done.Remove(t);
             return res;
         }
 
@@ -554,7 +578,7 @@ namespace Sayorcons
                 try { used.Add(ShortcutFile.GetIcon(b.Path).File); } catch (Exception) { }
             }
             // things that were pinned or copied from a themed shortcut also point here
-            foreach (Shortcut s in Scan()) { try { used.Add(ShortcutFile.GetIcon(s.Path).File); } catch (Exception) { } }
+            foreach (Shortcut s in Scan().SelectMany(x => new Shortcut[] { x }.Concat(x.Twins))) { try { used.Add(ShortcutFile.GetIcon(s.Path).File); } catch (Exception) { } }
             foreach (string f in Directory.GetFiles(Icons, "*.ico"))
                 if (!used.Contains(f)) { try { File.Delete(f); } catch (Exception) { } }
         }

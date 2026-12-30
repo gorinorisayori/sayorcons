@@ -61,6 +61,17 @@ static class EngineTest
             Check(same && ShortcutFile.GetIcon(pin3).File == icon3, "repairs originals that 1.1 saved wrong");
         }
 
+        // steam has two files for one pin: one tile, both change
+        {
+            string p7 = Path.Combine(tmp, "pins 7"), bar7 = Path.Combine(p7, "TaskBar"), deep7 = Path.Combine(p7, Library.HiddenPins, "d1"); Directory.CreateDirectory(bar7); Directory.CreateDirectory(deep7);
+            string a7 = Path.Combine(bar7, "twin.lnk"), b7 = Path.Combine(deep7, "twin.lnk"), c7 = Path.Combine(deep7, "alone.lnk"); File.Copy(src, a7); File.Copy(src, b7); File.Copy(src, c7); string[] all7 = { a7, b7, c7 }; string[] was7 = all7.Select(f => Sha(f)).ToArray();
+            Library l7 = new Library(Path.Combine(tmp, "data 7")); l7.AllowAdmin = false; l7.Places.Add(new KeyValuePair<string, string>(Library.Taskbar, bar7)); l7.Places.Add(new KeyValuePair<string, string>(Library.Taskbar, Path.GetDirectoryName(deep7)));
+            List<Shortcut> s7 = l7.Scan(); foreach (Shortcut x in s7) l7.LoadSource(x); Check(s7.Count == 2 && s7.First(x => x.Path == a7).Twins.Single().Path == b7, "one pin with two files shows up once");
+            List<string> told7 = new List<string>(); Result r7 = l7.Apply(s7.Select(x => new KeyValuePair<Shortcut, byte[]>(x, Renderer.RenderIco(Logo.From(x.Source, "auto", 50, true), new Look(), null))).ToList(), delegate(string k, bool ok) { told7.Add(k); });
+            bool on7 = all7.All(f => l7.IsOurs(ShortcutFile.GetIcon(f).File)) && r7.Done.Count == 2 && told7.Count == 2; l7.CleanUp(); on7 = on7 && all7.All(f => File.Exists(ShortcutFile.GetIcon(f).File));
+            List<Shortcut> later7 = l7.Scan(); foreach (Shortcut x in later7) l7.LoadSource(x); Result u7 = l7.Restore(later7, null); Check(on7 && u7.Done.Count == 2 && all7.Select(f => Sha(f)).SequenceEqual(was7) && later7.All(x => !x.Themed), "both files change and go back together");
+        }
+
         // what's on the taskbar
         {
             byte[] words = Encoding.Unicode.GetBytes("xx\0Maker.App_abcdefgh12345!Main\0C:\\a_b!c\0Other.Thing_0123456789abc!App.One\0Maker.App_abcdefgh12345!Main\0"); List<string> even = Taskbar.StorePins(words), odd = Taskbar.StorePins(new byte[] { 7 }.Concat(words).ToArray());
