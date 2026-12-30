@@ -281,9 +281,12 @@
             <Border CornerRadius="11" Background="#59FFFFFF" Padding="3"><StackPanel x:Name="Backdrops" Orientation="Horizontal"/></Border>
           </StackPanel>
           <StackPanel Orientation="Horizontal">
-            <Button x:Name="BtnAll" Content="tick all"/><Button x:Name="BtnNone" Content="untick all" Margin="6,0,0,0"/><Button x:Name="BtnAdd" Content="add shortcut" Margin="6,0,0,0"/>
+            <Button x:Name="BtnAll" Content="tick all"/><Button x:Name="BtnNone" Content="untick all" Margin="6,0,0,0"/><Button x:Name="BtnAdd" Content="add an app" Margin="6,0,0,0"/>
           </StackPanel>
         </DockPanel>
+        <Border x:Name="Missing" DockPanel.Dock="Top" Visibility="Collapsed" CornerRadius="11" Background="#B3FFFFFF" BorderBrush="{StaticResource Line}" BorderThickness="1.5" Padding="11,6,6,6" Margin="0,0,0,9">
+          <DockPanel><Button x:Name="BtnMissing" DockPanel.Dock="Right" Content="add" VerticalAlignment="Center"/><TextBlock x:Name="MissingText" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,10,0"/></DockPanel>
+        </Border>
         <Border x:Name="Stage" CornerRadius="13" BorderBrush="#B3FFFFFF" BorderThickness="1.5">
           <Grid>
             <ListBox x:Name="TileList" ItemContainerStyle="{StaticResource TileItem}" Padding="6">
@@ -354,7 +357,7 @@
   <l:CutEditor x:Name="Brush"/>
 
   <!-- ddlc style question box -->
-  <Grid x:Name="Ask" Visibility="Collapsed" Background="#80FFC9E3">
+  <Grid x:Name="Ask" Panel.ZIndex="5" Visibility="Collapsed" Background="#80FFC9E3">
     <Border Style="{StaticResource Panel}" Background="#F2FFF3F9" BorderBrush="{StaticResource Line}" BorderThickness="4" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="34,26" MaxWidth="500">
       <StackPanel>
         <TextBlock x:Name="AskText" TextWrapping="Wrap" TextAlignment="Center" FontSize="16" LineHeight="23"/>
@@ -416,6 +419,42 @@
               </DataTemplate></ItemsControl.ItemTemplate>
             </ItemsControl>
           </StackPanel>
+        </ScrollViewer>
+      </DockPanel>
+    </Border>
+  </Grid>
+
+  <!-- store type apps have no shortcut, so pick one and we make it -->
+  <Grid x:Name="Apps" Visibility="Collapsed" Background="#99FFC9E3">
+    <Border Style="{StaticResource Panel}" Background="#F2FFF3F9" BorderBrush="{StaticResource Line}" BorderThickness="4" MaxWidth="860" Margin="44,28" Padding="22,16,14,16">
+      <DockPanel>
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,8,12">
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+            <Grid Width="170"><TextBox x:Name="AppsSearch"/><TextBlock x:Name="AppsHint" Text="find an app" Foreground="{StaticResource Soft}" Margin="13,0" VerticalAlignment="Center" IsHitTestVisible="False"/></Grid>
+            <Button x:Name="AppsTick" Content="tick all" Margin="8,0,0,0"/><Button x:Name="AppsClose" Content="close" Margin="6,0,0,0"/>
+          </StackPanel>
+          <StackPanel>
+            <l:OutlinedText Text="add an app" Size="28" Thickness="4" HorizontalAlignment="Left"/>
+            <TextBlock Text="tick the ones u want and each gets a shortcut on ur desktop, ready to restyle" TextWrapping="Wrap" Margin="4,2,12,0" Foreground="{StaticResource Soft}"/>
+          </StackPanel>
+        </DockPanel>
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,12,8,0">
+          <Button x:Name="AppsAdd" DockPanel.Dock="Right" Style="{StaticResource Big}" Content="add" FontSize="15" Padding="20,9" Margin="8,0,0,0"/>
+          <Button x:Name="AppsFiles" DockPanel.Dock="Right" VerticalAlignment="Center" Content="pick an .exe or shortcut instead"/>
+          <TextBlock x:Name="AppsInfo" VerticalAlignment="Center" TextWrapping="Wrap" Margin="4,0,14,0" Foreground="{StaticResource Soft}"/>
+        </DockPanel>
+        <ScrollViewer x:Name="AppsScroll" VerticalScrollBarVisibility="Auto" Focusable="False">
+          <ItemsControl x:Name="AppsAll" Margin="0,0,8,0">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><l:FillWrap Least="235"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate><DataTemplate>
+              <Border Margin="4" CornerRadius="12" Background="#FFFFFF" Cursor="Hand" BorderBrush="{StaticResource Line}" BorderThickness="2" Padding="8">
+                <DockPanel><Border CornerRadius="8" Background="#201622" Width="44" Height="44"><Image Source="{Binding Pic}" Width="32" Height="32"/></Border>
+                  <TextBlock DockPanel.Dock="Right" Text="got it" Visibility="{Binding GotShown}" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{StaticResource Soft}"/>
+                  <CheckBox DockPanel.Dock="Right" IsChecked="{Binding Ticked}" Visibility="{Binding TickShown}" VerticalAlignment="Center" AutomationProperties.Name="{Binding Name}"/>
+                  <StackPanel VerticalAlignment="Center" Margin="10,0,6,0"><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/><TextBlock Text="{Binding Where}" Visibility="{Binding WhereShown}" FontSize="12" Foreground="{StaticResource Hot}"/></StackPanel></DockPanel>
+              </Border>
+            </DataTemplate></ItemsControl.ItemTemplate>
+          </ItemsControl>
         </ScrollViewer>
       </DockPanel>
     </Border>

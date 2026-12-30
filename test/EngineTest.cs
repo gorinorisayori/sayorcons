@@ -1,3 +1,4 @@
+using System.Text;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -45,11 +46,81 @@ static class EngineTest
         // pins that hide one folder deeper, like steam's
         string pins = Path.Combine(tmp, "User Pinned"), bar = Path.Combine(pins, "TaskBar"), deep = Path.Combine(pins, Library.HiddenPins); Directory.CreateDirectory(bar); Directory.CreateDirectory(Path.Combine(deep, "d1"));
         string src = use.First(s => s.Path.EndsWith(".lnk") && File.Exists(ShortcutFile.GetTarget(s.Path) ?? "")).Path, hid = Path.Combine(deep, "d1", "hidden.lnk"); File.Copy(src, hid);
-        List<string> exp = Library.RealPlaces().Where(p => p.Key == Library.Taskbar).Select(p => Path.Combine(p.Value, "File Explorer.lnk")).Where(File.Exists).ToList(); if (exp.Count > 0) File.Copy(exp[0], Path.Combine(bar, "File Explorer.lnk"));
         Library lp = new Library(Path.Combine(tmp, "data pins")); lp.AllowAdmin = false; lp.Places.Add(new KeyValuePair<string, string>(Library.Taskbar, bar)); lp.Places.Add(new KeyValuePair<string, string>(Library.Taskbar, deep));
-        List<Shortcut> pinned = lp.Scan(); Shortcut h = pinned.FirstOrDefault(s => s.Path == hid); string was = Sha(hid); Check(h != null && h.Group == Library.Taskbar && !h.Stuck, "finds pins hidden one folder deeper");
+        List<Shortcut> pinned = lp.Scan(); Shortcut h = pinned.FirstOrDefault(s => s.Path == hid); string was = Sha(hid); Check(h != null && h.Group == Library.Taskbar, "finds pins hidden one folder deeper");
         if (h != null) { lp.LoadSource(h); lp.Apply(new[] { new KeyValuePair<Shortcut, byte[]>(h, Renderer.RenderIco(Logo.From(h.Source, "auto", 50, true), new Look(), null)) }, null); bool on = lp.IsOurs(ShortcutFile.GetIcon(hid).File) && ShortcutFile.GetTarget(hid) == ShortcutFile.GetTarget(src); lp.Restore(new[] { h }, null); Check(on && Sha(hid) == was, "hidden pins change and go back byte for byte"); }
-        if (exp.Count > 0) Check(pinned.Any(s => s.Stuck && s.Name == "File Explorer"), "knows file explorer's taskbar icon is stuck");
+
+        // 1.1 bug: a repinned icon got its restyled picture saved as the original
+        {
+            Img other = Imaging.Decode(Imaging.Png(use[1].Source), 512);
+            string menu3 = Path.Combine(tmp, "menu3"), item3 = Path.Combine(menu3, "app.lnk"), pin3 = Path.Combine(menu3, "pin.lnk"), data3 = Path.Combine(tmp, "data 3"); Directory.CreateDirectory(menu3); File.Copy(src, item3);
+            Library old = new Library(data3); old.AllowAdmin = false; old.Places.Add(new KeyValuePair<string, string>(Library.Start, menu3)); Shortcut m3 = old.Scan().First(); old.LoadSource(m3); string plain3 = Convert.ToBase64String(Imaging.Png(m3.Source)), icon3 = ShortcutFile.GetIcon(item3).File;
+            byte[] ico3 = Renderer.RenderIco(Logo.From(m3.Source, "auto", 50, true), new Look(), null); old.Apply(new[] { new KeyValuePair<Shortcut, byte[]>(m3, ico3) }, null); File.Copy(item3, pin3); string key3 = Library.KeyOf(pin3), badIco = Path.Combine(data3, "icons", key3 + "-00000000.ico");
+            File.Copy(pin3, Path.Combine(data3, "originals", key3 + ".lnk")); File.WriteAllBytes(Path.Combine(data3, "originals", key3 + ".png"), Imaging.Png(other)); File.WriteAllBytes(badIco, ico3); ShortcutFile.SetIcon(pin3, new ShortcutFile.IconRef(badIco, 0)); old.Data.Backups[key3] = new Backup { Path = pin3, OldIcon = "", OurIcon = badIco }; old.Save();
+            Library fixedUp = new Library(data3); fixedUp.AllowAdmin = false; fixedUp.Places.Add(new KeyValuePair<string, string>(Library.Start, menu3)); Shortcut p4 = fixedUp.Scan().First(x => x.Path == pin3); fixedUp.LoadSource(p4); bool same = Convert.ToBase64String(Imaging.Png(p4.Source)) == plain3; fixedUp.Restore(new[] { p4 }, null);
+            Check(same && ShortcutFile.GetIcon(pin3).File == icon3, "repairs originals that 1.1 saved wrong");
+        }
+
+        // what's on the taskbar
+        {
+            byte[] words = Encoding.Unicode.GetBytes("xx\0Maker.App_abcdefgh12345!Main\0C:\\a_b!c\0Other.Thing_0123456789abc!App.One\0Maker.App_abcdefgh12345!Main\0"); List<string> even = Taskbar.StorePins(words), odd = Taskbar.StorePins(new byte[] { 7 }.Concat(words).ToArray());
+            Check(even.SequenceEqual(new[] { "Maker.App_abcdefgh12345!Main", "Other.Thing_0123456789abc!App.One" }) && odd.SequenceEqual(even) && Taskbar.StorePins(null).Count == 0, "reads store apps out of the taskbar's list");
+            string[] to = { @"C:\Program Files\Steam\steam.exe", @"C:\Users\x\Chat\Update.exe", @"C:\Windows\explorer.exe" };
+            Check(Taskbar.HasShortcut(@"c:\program files\steam\STEAM.exe", to) && Taskbar.HasShortcut(@"C:\Program Files\Steam\bin\web.exe", to) && Taskbar.HasShortcut(@"C:\Users\x\Chat\app-1.2\Chat.exe", to) && !Taskbar.HasShortcut(@"C:\Program Files\Steam\steamapps\common\g\g.exe", to) && !Taskbar.HasShortcut(@"C:\Windows\System32\mspaint.exe", to) && !Taskbar.HasShortcut(@"C:\Users\x\Chat2\a.exe", to), "knows which open apps already have a shortcut");
+            System.Windows.Window w6 = new System.Windows.Window { Title = "test", Left = -4000, Top = -4000, Width = 90, Height = 60, ShowActivated = false }; string me6 = System.Diagnostics.Process.GetCurrentProcess().MainModule.FileName; bool before6 = Taskbar.OpenApps().Contains(me6, StringComparer.OrdinalIgnoreCase); w6.Show(); IntPtr h6 = new System.Windows.Interop.WindowInteropHelper(w6).Handle; string id6 = ShortcutFile.WindowAppId(h6); ShortcutFile.SetWindowAppId(h6, "sayorcons.test"); Check(id6 != "sayorcons.test" && ShortcutFile.WindowAppId(h6) == "sayorcons.test", "a window can move to another taskbar button"); bool with6 = Taskbar.OpenApps().Contains(me6, StringComparer.OrdinalIgnoreCase); w6.Close();
+            Check(!before6 && with6 && !Taskbar.OpenApps().Contains(me6, StringComparer.OrdinalIgnoreCase), "sees an app when it's open and not when it's closed");
+        }
+
+        // bigger than the square on purpose
+        {
+            Func<Look, int, double> inked = (l5, n5) => { Img m5 = Renderer.Render(Logo.From(use[0].Source, "auto", 50, true), l5, null, n5, n5 <= 32); double a5 = 0; for (int i = 3; i < m5.D.Length; i += 4) a5 += m5.D[i]; return a5 / (n5 * n5); };
+            Look plain5 = new Look { ShadowOpacity = 0 }, big5 = new Look { ShadowOpacity = 0, PlateSize = 130 }, logo5 = new Look { Shape = "none", ShadowOpacity = 0, LogoSize = 100 }, logoBig5 = new Look { Shape = "none", ShadowOpacity = 0, LogoSize = 140 };
+            Check(inked(big5, 256) > inked(plain5, 256) && inked(big5, 32) > inked(plain5, 32) && inked(logoBig5, 128) != inked(logo5, 128) && Look.FromRope(big5.ToRope()).PlateSize == 130, "icons can go past 100% at every size and a .rope remembers it");
+            Check(Look.FromRope("{\"version\":1,\"style\":{\"plateSize\":100}}").PlateSize == 100, "old .ropes don't get bigger than full size");
+        }
+
+        // shortcuts we make for exes and store apps
+        {
+            string d4 = Path.Combine(tmp, "desk 4"), root4 = Path.Combine(tmp, "data 4"); Directory.CreateDirectory(d4); string exe4 = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "regedit.exe");
+            string a4 = StoreApps.MakeExe(exe4, d4), again4 = StoreApps.MakeExe(exe4, d4), other4 = Path.Combine(d4, "x.txt"); File.WriteAllText(other4, "");
+            Check(a4 == again4 && Directory.GetFiles(d4, "*.lnk").Length == 1 && string.Equals(ShortcutFile.GetTarget(a4), exe4, StringComparison.OrdinalIgnoreCase), "makes one shortcut for an exe, not two");
+            AppVm calc = StoreApps.List(d4).FirstOrDefault(x => x.Id.StartsWith("Microsoft.WindowsCalculator_")); if (calc == null) calc = StoreApps.List(d4).First();
+            string s4 = StoreApps.Make(calc, d4, root4); Library l4 = new Library(root4); l4.AllowAdmin = false; l4.Places.Add(new KeyValuePair<string, string>(Library.Desktop, d4)); List<Shortcut> both4 = l4.Scan(); foreach (Shortcut x in both4) l4.LoadSource(x);
+            Type st = Type.GetTypeFromProgID("Shell.Application"); dynamic sh4 = Activator.CreateInstance(st); Func<string, string> idOf = f => (string)sh4.NameSpace(d4).ParseName(Path.GetFileName(f)).ExtendedProperty("System.AppUserModel.ID");
+            Check(idOf(s4) == Taskbar.IdFor(calc.Id) && idOf(s4) != calc.Id && Taskbar.Opens(s4) == calc.Id && Taskbar.Opens(a4) == null && File.Exists(ShortcutFile.GetTarget(s4)) && ShortcutFile.GetTarget(s4).StartsWith(root4), "store shortcut opens the app through our own taskbar id"); byte[][] was4 = both4.Select(x => File.ReadAllBytes(x.Path)).ToArray();
+            double off = 0; Img real4 = IconReader.FromShell("shell:AppsFolder\\" + calc.Id).Resize(64, 64), src4 = both4.First(x => x.Path == s4).Source.Resize(64, 64); for (int i = 0; i < real4.D.Length; i++) off += Math.Abs(real4.D[i] - src4.D[i]); Check(off / real4.D.Length < .02, "and the app's own picture as its original");
+            var r4 = l4.Apply(both4.Select(x => new KeyValuePair<Shortcut, byte[]>(x, Renderer.RenderIco(Logo.From(x.Source, "auto", 50, true), new Look(), null))).ToList(), null);
+            Check(r4.Done.Count == 2 && both4.All(x => l4.IsOurs(ShortcutFile.GetIcon(x.Path).File)) && idOf(s4) == Taskbar.IdFor(calc.Id), "both take a new icon and the store one keeps its id"); l4.CleanUp(); l4.Restore(both4, null);
+            Check(both4.Select((x, i) => File.ReadAllBytes(x.Path).SequenceEqual(was4[i])).All(x => x) && File.Exists(ShortcutFile.GetIcon(s4).File), "and both go back byte for byte");
+            string ico4 = ShortcutFile.GetIcon(s4).File; File.Delete(s4); ShortcutFile.Make(s4, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), "shell:AppsFolder\\" + calc.Id, new ShortcutFile.IconRef(ico4, 0), calc.Id);
+            Shortcut first4 = l4.Scan().First(x => x.Path == s4); l4.LoadSource(first4); l4.Apply(new[] { new KeyValuePair<Shortcut, byte[]>(first4, Renderer.RenderIco(Logo.From(first4.Source, "auto", 50, true), new Look(), null)) }, null); byte[] other = File.ReadAllBytes(a4); StoreApps.KeepUp(l4, l4.Scan());
+            bool moved4 = Taskbar.Opens(s4) == calc.Id && idOf(s4) == Taskbar.IdFor(calc.Id) && l4.IsOurs(ShortcutFile.GetIcon(s4).File) && other.SequenceEqual(File.ReadAllBytes(a4)); l4.Restore(new[] { first4 }, null);
+            Check(moved4 && Taskbar.Opens(s4) == calc.Id && ShortcutFile.GetIcon(s4).File == ico4, "shortcuts from the first try move over, keep their look, and still go back");
+        }
+
+        // the taskbar's own notes, on a copy of this pc's list. nothing gets written
+        using (Microsoft.Win32.RegistryKey rk = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Taskband"))
+        {
+            byte[] real = rk == null ? null : rk.GetValue("Favorites") as byte[]; List<string> links = Library.RealPlaces().Where(p => p.Key == Library.Taskbar && Directory.Exists(p.Value)).SelectMany(p => Directory.GetFiles(p.Value, "*.lnk", SearchOption.AllDirectories)).ToList();
+            if (real != null && links.Count > 0)
+            {
+                byte[] a1 = (byte[])real.Clone(); Library.FreshNotes(a1, links); byte[] a2 = (byte[])a1.Clone(); string newer = Path.Combine(tmp, "notes"); Directory.CreateDirectory(newer);
+                List<string> moved = links.Select(p => { string to = Path.Combine(newer, Path.GetFileName(p)); File.Copy(p, to, true); File.SetLastWriteTimeUtc(to, new DateTime(2030, 1, 2, 3, 4, 5)); return to; }).Distinct().ToList();
+                int hit = Library.FreshNotes(a2, moved), diff = a1.Where((b, q) => b != a2[q]).Count();
+                Check(Library.FreshNotes((byte[])a1.Clone(), links) == 0 && hit > 0 && a2.Length == real.Length && diff > 0 && diff <= hit * 8 && Library.FreshNotes(a2, moved) == 0, "freshens the taskbar's notes and touches nothing else (" + hit + " pins, " + diff + " bytes)");
+            }
+        }
+        Look v1 = Look.FromRope("{\"version\":1,\"style\":{\"plateSize\":90}}"), v2 = Look.FromRope(v1.ToRope()); v2.PlateSize = 80; Check(Math.Abs(v1.PlateSize - 100) < .01 && Look.FromRope(v2.ToRope()).PlateSize == 80 && Look.Presets().All(p => p.PlateSize == 100), "icons are full size, old styles too");
+
+        // unpin + pin again: the new pin is a copy of a shortcut we already changed
+        string menu = Path.Combine(tmp, "menu"), pin = Path.Combine(bar, "again.lnk"), data2 = Path.Combine(tmp, "data again"); Directory.CreateDirectory(menu); string item = Path.Combine(menu, "app.lnk"); File.Copy(src, item);
+        Func<Library> open = delegate { Library lb = new Library(data2); lb.AllowAdmin = false; lb.Places.Add(new KeyValuePair<string, string>(Library.Start, menu)); lb.Places.Add(new KeyValuePair<string, string>(Library.Taskbar, bar)); return lb; };
+        Func<Library, string, Shortcut> get = (lb, path) => { Shortcut sc = lb.Scan().First(x => x.Path == path); lb.LoadSource(sc); return sc; };
+        Action<Library, Shortcut, string> dress = (lb, sc, look2) => lb.Apply(new[] { new KeyValuePair<Shortcut, byte[]>(sc, Renderer.RenderIco(Logo.From(sc.Source, "auto", 50, true), Look.Presets().First(p => p.Name == look2), null)) }, null);
+        Library l1 = open(); Shortcut m1 = get(l1, item); string plain = Convert.ToBase64String(Imaging.Png(m1.Source)), iconWas = ShortcutFile.GetIcon(item).File; dress(l1, m1, "midnight"); File.Copy(item, pin);
+        Library l2 = open(); Shortcut p2 = get(l2, pin); Check(p2.Themed && Convert.ToBase64String(Imaging.Png(p2.Source)) == plain, "a repinned icon still knows its real original");
+        l2.Restore(new[] { get(l2, item) }, null); dress(l2, p2, "sayori"); Library l3 = open(); Shortcut p3 = get(l3, pin); bool still = p3.Themed; l3.Restore(new[] { p3 }, null);
+        Check(still && !l3.IsOurs(ShortcutFile.GetIcon(pin).File) && ShortcutFile.GetIcon(pin).File == iconWas && ShortcutFile.GetTarget(pin) == ShortcutFile.GetTarget(src), "a repinned icon goes back to the real original");
 
         // apply
         Look look = new Look();
@@ -116,8 +187,8 @@ static class EngineTest
         pink.Icons["App Two"] = new IconTweak { Mask = Imaging.Png(want), Own = Look.Presets().First(p => p.Name == "blossom") }; pink.LayerFx = 42; pink.TintMode = "recolor"; pink.LogoRotate = -33;
         string rope = pink.ToRope(); Look rb = Look.FromRope(rope);
         Check(rb.ToRope() == rope && rb.LayerFx == 42 && rb.TintMode == "recolor" && rb.LogoRotate == -33 && rb.Icons["app two"].Mask.SequenceEqual(pink.Icons["App Two"].Mask) && rb.Icons["app two"].Own.Shape == "flower" && Look.FromRope(rope).Name == pink.Name && Look.FromRope(rope).Icons["app one"].Cut == "keep", ".rope saves and loads the same, pictures included");
-        Look bad = Look.FromRope("{\"style\":{\"corner\":99999,\"plateSize\":\"abc\",\"color1\":\"red\",\"shape\":\"banana\",\"angle\":-5,\"backImage\":\"zzz\"},\"icons\":{\"a\":5}}");
-        Check(bad.Corner == 100 && bad.PlateSize == 90 && bad.Color1 == "#34343B" && bad.Shape == "rounded" && bad.Angle == 0 && bad.BackImage == null, "a broken .rope gets cleaned up instead of crashing");
+        Look bad = Look.FromRope("{\"style\":{\"corner\":99999,\"logoSize\":99999,\"plateSize\":\"abc\",\"color1\":\"red\",\"shape\":\"banana\",\"angle\":-5,\"backImage\":\"zzz\"},\"icons\":{\"a\":5}}");
+        Check(bad.Corner == 100 && bad.LogoSize == 150 && bad.PlateSize == 100 && bad.Color1 == "#34343B" && bad.Shape == "rounded" && bad.Angle == 0 && bad.BackImage == null, "a broken .rope gets cleaned up instead of crashing");
         foreach (string junk in new string[] { "", "hello", "[]", "{}", "{\"style\":3}" })
         {
             bool threw = false; try { Look.FromRope(junk); } catch (InvalidDataException) { threw = true; }

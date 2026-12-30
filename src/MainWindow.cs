@@ -51,7 +51,7 @@ namespace Sayorcons
         public MainWindow(Library library)
         {
             lib = library;
-            Title = "sayorcons"; Width = Math.Min(1320, SystemParameters.WorkArea.Width - 20); Height = Math.Min(880, SystemParameters.WorkArea.Height - 20); MinWidth = 1080; MinHeight = 690;
+            Version ver = typeof(MainWindow).Assembly.GetName().Version; Title = "sayorcons " + ver.Major + "." + ver.Minor; Width = Math.Min(1320, SystemParameters.WorkArea.Width - 20); Height = Math.Min(880, SystemParameters.WorkArea.Height - 20); MinWidth = 1080; MinHeight = 690;
             WindowStartupLocation = WindowStartupLocation.CenterScreen; Background = Ui.B("#FFC9E3"); AllowDrop = true;
             using (Stream s = Asset("Ui.xaml")) ui = (FrameworkElement)XamlReader.Load(s);
             Content = ui;
@@ -130,7 +130,7 @@ namespace Sayorcons
             F<Polaroid>("PhotoBox").Visibility = wide ? Visibility.Visible : Visibility.Hidden;
             F<TextBlock>("ShowOn").Visibility = wide ? Visibility.Visible : Visibility.Collapsed;
             F<TextBlock>("SearchHint").Text = wide ? "find an icon" : "find";
-            F<Button>("BtnAll").Content = wide ? "tick all" : "all"; F<Button>("BtnNone").Content = wide ? "untick all" : "none"; F<Button>("BtnAdd").Content = wide ? "add shortcut" : "add";
+            F<Button>("BtnAll").Content = wide ? "tick all" : "all"; F<Button>("BtnNone").Content = wide ? "untick all" : "none"; F<Button>("BtnAdd").Content = wide ? "add an app" : "add";
             Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(delegate
             {
                 Canvas c = F<Canvas>("Photos"); FrameworkElement b = F<FrameworkElement>("TalkButtons");
@@ -195,6 +195,7 @@ namespace Sayorcons
             Bow b = new Bow(); b.Measure(new Size(60, 44)); b.Arrange(new Rect(0, 0, 60, 44));
             RenderTargetBitmap rt = new RenderTargetBitmap(256, 188, 96 * 256 / 60.0, 96 * 256 / 60.0, PixelFormats.Pbgra32); rt.Render(b);
             bow = Logo.From(Imaging.FromBitmap(rt), "keep", 0, false);
+            OwnIcon();
 
             ListBox pl = F<ListBox>("PresetList");
             pl.ItemsSource = Look.Presets().Select(p => new RopeVm { Name = p.Name, Look = p, Pic = Thumb(p) }).ToList();
@@ -215,7 +216,7 @@ namespace Sayorcons
             Panel tp = F<Panel>("Tabs");
             foreach (string t in new string[] { Library.Taskbar, Library.Desktop, Library.Start, Library.Added, "flagged" })
             {
-                string tt = t; tabs[t] = Pill(tp, "tabs", t, t == tab, delegate { tab = tt; Filter(); });
+                string tt = t; tabs[t] = Pill(tp, "tabs", t, t == tab, delegate { tab = tt; Filter(); if (tt == Library.Taskbar) FindMissing(); });
                 if (t == Library.Added || t == "flagged") tabs[t].Visibility = Visibility.Collapsed;
             }
             Panel bp = F<Panel>("Backdrops");
@@ -288,10 +289,11 @@ namespace Sayorcons
             Scan(null);
         }
 
+        bool kept;
         void Scan(Action then)
         {
             string keep = Pick == null ? null : Pick.S.Key;
-            List<Shortcut> found = lib.Scan();
+            List<Shortcut> found = lib.Scan(); if (!kept) { kept = true; StoreApps.KeepUp(lib, found); }
             HashSet<string> on = new HashSet<string>(lib.Data.Ticked ?? new List<string>()), off = new HashSet<string>(lib.Data.Unticked ?? new List<string>());
             Dictionary<string, TileVm> old = tiles.ToDictionary(t => t.S.Key);
             tiles.Clear();
@@ -308,6 +310,7 @@ namespace Sayorcons
                 tiles.Add(t);
             }
             if (tab == Library.Taskbar && !tiles.Any(t => t.S.Group == Library.Taskbar)) { tab = Library.Desktop; loading = true; tabs[tab].IsChecked = true; loading = false; }
+            FindMissing();
             Filter(); Counts();
             int workers = Math.Min(4, Environment.ProcessorCount), left = workers;
             for (int i = 0; i < workers; i++)
@@ -328,7 +331,7 @@ namespace Sayorcons
                         catch (Exception) { }
                         Dispatcher.BeginInvoke(new Action(delegate { tt.Original = orig; tt.Current = cur; tt.ThemedChanged(); if (tt.S.Source == null) tt.Note = NoteText("nopic"); }));
                     }
-                    if (Interlocked.Decrement(ref left) == 0) Dispatcher.BeginInvoke(new Action(delegate { loaded = true; Repaint(true); ShowPick(); if (then != null) then(); }));
+                    if (Interlocked.Decrement(ref left) == 0) Dispatcher.BeginInvoke(new Action(delegate { loaded = true; Repaint(true); ShowPick(); MoveOpen(); if (then != null) then(); }));
                 });
                 th.IsBackground = true; th.SetApartmentState(ApartmentState.STA); th.Start();
             }
@@ -356,6 +359,7 @@ namespace Sayorcons
             l.ItemsSource = shown; if (keep != null && shown.Contains(keep)) l.SelectedItem = keep; else if (shown.Count > 0) l.SelectedIndex = 0;
             TextBlock e = F<TextBlock>("Empty"); e.Visibility = shown.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             e.Text = q.Length > 0 ? "nothing called \"" + q + "\" here" : "nothing in here";
+            ShowMissing();
             Repaint(false);
         }
 
@@ -408,6 +412,20 @@ namespace Sayorcons
         static string Id(byte[] b) { return b == null ? "" : System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(b).ToString(); }
 
         readonly System.Runtime.CompilerServices.ConditionalWeakTable<byte[], Img> backs = new System.Runtime.CompilerServices.ConditionalWeakTable<byte[], Img>();
+        /// <summary>sayorcons wears the style it put on everything else, so it matches on the taskbar.</summary>
+        void OwnIcon()
+        {
+            ImageSource plain = Picture("app.ico");
+            try
+            {
+                if (File.Exists(AppliedFile)) { Look l = Look.FromRope(File.ReadAllText(AppliedFile)); Icon = BitmapFrame.Create(new MemoryStream(Renderer.RenderIco(bow, l, Back(l))), BitmapCreateOptions.None, BitmapCacheOption.OnLoad); return; }
+            }
+            catch (Exception) { }
+            Icon = plain;
+        }
+        string AppliedFile { get { return Path.Combine(lib.Root, "applied.rope"); } }
+        string applying;
+
         Img Back(Look l)
         {
             if (l.BackImage == null) return null;
@@ -540,10 +558,19 @@ namespace Sayorcons
             Grid.SetColumn(s, 1); g.Children.Add(s);
             TextBlock n = new TextBlock { TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center }; Grid.SetColumn(n, 2); g.Children.Add(n);
             Action text = delegate { n.Text = s.Value.ToString(range[1] <= 10 ? "0.0" : "0", CultureInfo.InvariantCulture); };
-            s.ValueChanged += delegate { text(); if (loading) return; Field(field).SetValue(Ed, Math.Round(s.Value, 1)); Changed(); };
+            s.ValueChanged += delegate { text(); if (loading) return; Field(field).SetValue(Ed, Math.Round(s.Value, 1)); foreach (Action w in warnings) w(); Changed(); };
             refresh.Add(delegate { s.Value = (double)Field(field).GetValue(Ed); text(); });
             Row(g, show);
         }
+
+        /// <summary>windows gives every icon one square, so past this size the edges go missing.</summary>
+        void BigWarning(string field, Func<bool> show)
+        {
+            TextBlock t = new TextBlock { Text = "careful, over 120% the edges get cut off", FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, 0, 0, 5), Foreground = Ui.B("#C2245E") };
+            Action look = delegate { t.Visibility = (show == null || show()) && (double)Field(field).GetValue(Ed) > 120 ? Visibility.Visible : Visibility.Collapsed; };
+            page.Children.Add(t); refresh.Add(look); warnings.Add(look);
+        }
+        readonly List<Action> warnings = new List<Action>();
 
         void Colors(string label, string[] fields, Func<bool> show)
         {
@@ -622,7 +649,7 @@ namespace Sayorcons
             Head("shape");
             Choice("Shape", new string[] { "rounded", "squircle", "circle", "heart", "hexagon", "diamond", "star", "flower", "cookie", "none" }, new string[] { "rounded", "squircle", "circle", "heart", "hexagon", "diamond", "star", "flower", "cookie", "just logo" }, null);
             Knob("corners", "Corner", delegate { return plate() && Ed.Shape != "circle" && Ed.Shape != "heart" && Ed.Shape != "flower"; });
-            Knob("size", "PlateSize", plate);
+            Knob("size", "PlateSize", plate); BigWarning("PlateSize", plate);
             Head("glass");
             Choice("Material", new string[] { "flat", "frosted", "liquid" }, new string[] { "no glass", "frosted", "liquid" }, plate);
             Func<bool> glass = delegate { return plate() && Ed.Material != "flat"; };
@@ -656,7 +683,7 @@ namespace Sayorcons
             Knob("saturation", "Saturation", delegate { return Ed.LogoMode == "original"; }); Knob("brightness", "Brightness", null);
             Switch("keep dark logos readable", "AutoContrast", delegate { return plate() && Ed.LogoMode == "original"; });
             Head("size + place");
-            Knob("size", "LogoSize", null); Knob("rotate", "LogoRotate", null); Knob("left / right", "LogoX", null); Knob("up / down", "LogoY", null);
+            Knob("size", "LogoSize", null); BigWarning("LogoSize", delegate { return !plate(); }); Knob("rotate", "LogoRotate", null); Knob("left / right", "LogoX", null); Knob("up / down", "LogoY", null);
             Switch("flip it", "LogoFlip", null); Switch("put it above the glass shine", "LogoAbove", glass);
             Head("cut out");
             Knob("cut strength", "CutOut", null); Switch("cut the subject out of game pics", "CutPictures", plate); Knob("dim full pics", "ArtDim", plate);
@@ -736,7 +763,7 @@ namespace Sayorcons
         {
             string[] p = One(palettes); Look l = new Look(); l.Name = "surprise";
             l.Color1 = p[0]; l.Color2 = p[1]; l.LogoColor1 = p[2]; l.LogoColor2 = p[3];
-            l.Shape = One("rounded", "rounded", "squircle", "squircle", "circle", "heart"); l.Corner = dice.Next(30, 75); l.PlateSize = l.Shape == "heart" ? 96 : dice.Next(86, 95); l.Angle = One(45, 90, 90, 135, 225);
+            l.Shape = One("rounded", "rounded", "squircle", "squircle", "circle", "heart"); l.Corner = dice.Next(30, 75); l.PlateSize = 100; l.Angle = One(45, 90, 90, 135, 225);
             l.Material = One("flat", "flat", "frosted", "liquid"); l.Glass = dice.Next(55, 95); l.PlateOpacity = l.Material == "flat" ? 100 : dice.Next(38, 72);
             l.Pattern = One("none", "none", "dots", "hearts", "stripes"); l.PatternOpacity = dice.Next(10, 34); l.PatternSize = dice.Next(14, 30); l.PatternColor = p[2];
             l.LogoMode = One("original", "tint", "flat"); l.LogoSize = dice.Next(56, 68); l.AppColor = One(0, 0, 0, 45);
@@ -848,10 +875,20 @@ namespace Sayorcons
             F<Button>("BtnDice").Click += delegate { Surprise(); };
             F<Button>("BtnPng").Click += delegate { SavePngs(); };
             F<Button>("BtnAll").Click += delegate { TickAll(true); }; F<Button>("BtnNone").Click += delegate { TickAll(false); };
-            F<Button>("BtnAdd").Click += delegate
+            F<Button>("BtnAdd").Click += delegate { OpenApps(); }; F<Button>("AppsClose").Click += delegate { CloseApps(); };
+            F<Button>("AppsFiles").Click += delegate
             {
-                Microsoft.Win32.OpenFileDialog d = new Microsoft.Win32.OpenFileDialog(); d.Title = "pick shortcuts"; d.Filter = "shortcuts|*.lnk;*.url"; d.Multiselect = true; d.DereferenceLinks = false;
-                if (d.ShowDialog() == true) AddShortcuts(d.FileNames);
+                Microsoft.Win32.OpenFileDialog d = new Microsoft.Win32.OpenFileDialog(); d.Title = "pick apps or shortcuts"; d.Filter = "apps and shortcuts|*.exe;*.lnk;*.url"; d.Multiselect = true; d.DereferenceLinks = false;
+                if (d.ShowDialog() == true) { CloseApps(); AddShortcuts(d.FileNames); }
+            };
+            TextBox aq = F<TextBox>("AppsSearch"); aq.TextChanged += delegate { F<TextBlock>("AppsHint").Visibility = aq.Text.Length > 0 ? Visibility.Collapsed : Visibility.Visible; ShowApps(); };
+            F<Button>("BtnMissing").Click += delegate { OpenApps(); };
+            F<ItemsControl>("AppsAll").MouseLeftButtonUp += delegate(object o, MouseButtonEventArgs e) { FrameworkElement b = e.OriginalSource as FrameworkElement; AppVm a = b == null ? null : b.DataContext as AppVm; if (a != null && !a.Got && !adding) a.Ticked = !a.Ticked; };
+            F<Button>("AppsTick").Click += delegate { List<AppVm> l = AppsShown(); bool on = l.Any(a => !a.Ticked); foreach (AppVm a in l) a.Ticked = on; };
+            F<Button>("AppsAdd").Click += delegate
+            {
+                List<AppVm> l = apps.Where(a => a.Ticked && !a.Got).ToList(); if (l.Count == 0 || adding) return;
+                if (l.Count > 10) Ask("that puts " + l.Count + " shortcuts on ur desktop. add them all?", "add them", "nah", delegate { AddApps(l); }, null); else AddApps(l);
             };
             F<Button>("BtnApply").Click += delegate { Apply(); }; F<Button>("BtnRestore").Click += delegate { Restore(); };
             F<Button>("BtnTaskbar").Click += delegate { AskTaskbar("restart explorer to refresh the taskbar? open folder windows will close, nothing else does."); };
@@ -867,7 +904,7 @@ namespace Sayorcons
                     e.Handled = true; return;
                 }
                 if (e.Key == Key.Z && Keyboard.Modifiers == ModifierKeys.Control && !(Keyboard.FocusedElement is TextBox)) { Undo(); e.Handled = true; }
-                if (e.Key == Key.Escape) { if (F<Grid>("Ask").IsVisible) Answer(false); CloseShop(); F<Grid>("Share").Visibility = Visibility.Collapsed; F<Grid>("Viewer").Visibility = Visibility.Collapsed; }
+                if (e.Key == Key.Escape) { if (F<Grid>("Ask").IsVisible) { Answer(false); e.Handled = true; return; } CloseShop(); CloseApps(); F<Grid>("Share").Visibility = Visibility.Collapsed; F<Grid>("Viewer").Visibility = Visibility.Collapsed; }
             };
             DragOver += delegate(object o, DragEventArgs e) { e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) && !busy ? DragDropEffects.Copy : DragDropEffects.None; e.Handled = true; };
             Drop += delegate(object o, DragEventArgs e) { string[] f = e.Data.GetData(DataFormats.FileDrop) as string[]; if (f != null && !busy) Dropped(f); };
@@ -877,8 +914,8 @@ namespace Sayorcons
         {
             foreach (string f in files.Where(f => f.EndsWith(".rope", StringComparison.OrdinalIgnoreCase))) AddRope(f);
             string[] fonts = files.Where(f => IsFont(f) || f.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)).ToArray(); if (fonts.Length > 0) { AddFonts(fonts); files = files.Except(fonts).ToArray(); }
-            string[] links = files.Where(Library.IsShortcut).ToArray(); if (links.Length > 0) AddShortcuts(links);
-            string pic = files.FirstOrDefault(f => !f.EndsWith(".rope", StringComparison.OrdinalIgnoreCase) && !Library.IsShortcut(f)); if (pic == null) return;
+            string[] links = files.Where(f => Library.IsShortcut(f) || IsExe(f)).ToArray(); if (links.Length > 0) AddShortcuts(links);
+            string pic = files.FirstOrDefault(f => !f.EndsWith(".rope", StringComparison.OrdinalIgnoreCase) && !Library.IsShortcut(f) && !IsExe(f)); if (pic == null) return;
             TileVm t = Pick; if (t == null || Ed.Shape == "none") { if (t != null) OwnPicture(t, pic); else BackPicture(pic); return; }
             Ask("where should this pic go?", "on " + t.Name, "behind every icon", delegate { OwnPicture(t, pic); }, delegate { BackPicture(pic); });
         }
@@ -991,8 +1028,81 @@ namespace Sayorcons
             catch (Exception e) { Oops(e.Message); }
         }
 
+        // ------------------------------------------------------------ store apps
+
+        List<AppVm> apps = new List<AppVm>(); readonly List<string> madeFor = new List<string>(); bool listing;
+        string DesktopDir { get { return lib.Places.First(p => p.Key == Library.Desktop).Value; } }
+
+        List<AppVm> all = new List<AppVm>(); int lookup;
+        /// <summary>finds taskbar apps with no shortcut, so they don't just silently stay the same.</summary>
+        void FindMissing()
+        {
+            int mine = ++lookup; string desk = DesktopDir; List<string> links = tiles.Select(t => t.S.Path).ToList();
+            OnSta(delegate { List<AppVm> l; try { l = Taskbar.Missing(links, desk); } catch (Exception) { return; } Dispatcher.BeginInvoke(new Action(delegate { if (mine != lookup) return; all = l; ShowMissing(); })); });
+        }
+
+        void ShowMissing()
+        {
+            F<Border>("Missing").Visibility = tab == Library.Taskbar && all.Count > 0 && F<TextBox>("Search").Text.Trim().Length == 0 ? Visibility.Visible : Visibility.Collapsed; if (all.Count == 0) return;
+            List<AppVm> missing = all.Where(a => !a.Old).ToList(); F<Button>("BtnMissing").Visibility = missing.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            if (missing.Count == 0) { F<TextBlock>("MissingText").Text = string.Join(" + ", all.Select(a => a.Name)) + (all.Count == 1 ? " is" : " are") + " still pinned the normal way. hit apply, unpin the old icon, then open " + (all.Count == 1 ? "it from its" : "them from their") + " desktop shortcut"; return; }
+            string who = missing[0].Name; if (missing.Count == 2) who += " and " + missing[1].Name; else if (missing.Count > 2) who += ", " + missing[1].Name + " and " + (missing.Count - 2) + " more";
+            F<TextBlock>("MissingText").Text = who + (missing.Count == 1 ? " is" : " are") + " on ur taskbar with no shortcut, so i can't change " + (missing.Count == 1 ? "it" : "them") + " yet"; F<Button>("BtnMissing").Content = missing.Count == 1 ? "add it" : "add them";
+        }
+
+        void OpenApps()
+        {
+            if (busy || listing) return;
+            F<Grid>("Apps").Visibility = Visibility.Visible; F<TextBox>("AppsSearch").Text = ""; F<TextBox>("AppsSearch").Focus(); apps = new List<AppVm>(); ShowApps(); F<TextBlock>("AppsInfo").Text = "one sec, looking for apps..."; listing = true; string desk = DesktopDir; List<string> links = tiles.Select(t => t.S.Path).ToList();
+            OnSta(delegate
+            {
+                List<AppVm> l = null; string bad = null; try { l = Taskbar.Missing(links, desk).Where(a => !a.Old).ToList(); HashSet<string> top = new HashSet<string>(l.Where(a => a.Id != null).Select(a => a.Id)); l.AddRange(StoreApps.List(desk).Where(a => !top.Contains(a.Id))); } catch (Exception x) { bad = x.Message; }
+                Dispatcher.BeginInvoke(new Action(delegate { listing = false; if (l == null) { F<Grid>("Apps").Visibility = Visibility.Collapsed; Oops(bad); return; } apps = l; foreach (AppVm a in l) a.PropertyChanged += delegate(object o, System.ComponentModel.PropertyChangedEventArgs e) { if (e.PropertyName == "Ticked") CountApps(); }; ShowApps(); }));
+            });
+        }
+
+        bool adding;
+        List<AppVm> AppsShown() { string q = F<TextBox>("AppsSearch").Text.Trim(); return apps.Where(a => !a.Got && a.Name.IndexOf(q, StringComparison.CurrentCultureIgnoreCase) >= 0).ToList(); }
+        void CountApps()
+        {
+            int n = apps.Count(a => a.Ticked && !a.Got); List<AppVm> l = AppsShown(); F<Button>("AppsAdd").IsEnabled = n > 0 && !adding; F<Button>("AppsAdd").Content = n == 0 ? "add" : "add " + n + (n == 1 ? " app" : " apps");
+            F<Button>("AppsTick").IsEnabled = l.Count > 0 && !adding; F<Button>("AppsTick").Content = l.Count > 0 && l.All(a => a.Ticked) ? "untick all" : "tick all";
+        }
+
+        void ShowApps()
+        {
+            string q = F<TextBox>("AppsSearch").Text.Trim(); List<AppVm> l = apps.Where(a => a.Name.IndexOf(q, StringComparison.CurrentCultureIgnoreCase) >= 0).ToList();
+            F<ItemsControl>("AppsAll").ItemsSource = l; if (!listing) F<TextBlock>("AppsInfo").Text = l.Count == 0 ? "nothing called that. try picking its .exe" : l.Count + (l.Count == 1 ? " app" : " apps"); CountApps();
+        }
+
+        void AddApps(List<AppVm> l)
+        {
+            adding = true; CountApps(); F<TextBlock>("AppsInfo").Text = "making shortcuts..."; string desk = DesktopDir, root = lib.Root;
+            OnSta(delegate
+            {
+                List<AppVm> ok = new List<AppVm>(); string bad = null; foreach (AppVm a in l) { try { StoreApps.Make(a, desk, root); ok.Add(a); } catch (Exception x) { bad = a.Name + ": " + x.Message; } }
+                Dispatcher.BeginInvoke(new Action(delegate { adding = false; foreach (AppVm a in ok) { a.Added(); madeFor.Add(a.Name); } CountApps(); CloseApps(); if (bad != null) Oops(bad); }));
+            });
+        }
+
+        void CloseApps()
+        {
+            if (adding) return;
+            F<Grid>("Apps").Visibility = Visibility.Collapsed; if (madeFor.Count == 0) return;
+            string who = madeFor.Count == 1 ? madeFor[0] : madeFor.Count + " apps"; madeFor.Clear(); tabs[Library.Desktop].IsChecked = true;
+            Scan(delegate { Talk(who + (who.EndsWith(" apps") ? " are" : " is") + " in the list now! hit apply. store apps that are open change right away. open them from their new desktop shortcut so it stays.", "happy"); });
+        }
+
+        static bool IsExe(string f) { return f.EndsWith(".exe", StringComparison.OrdinalIgnoreCase); }
+
         void AddShortcuts(string[] files)
         {
+            string[] exes = files.Where(IsExe).ToArray(); files = files.Except(exes).ToArray();
+            if (exes.Length > 0)
+            {
+                List<string> made = new List<string>(); foreach (string f in exes) { try { made.Add(Path.GetFileNameWithoutExtension(StoreApps.MakeExe(f, DesktopDir))); } catch (Exception x) { Oops(x.Message); return; } }
+                if (files.Length == 0) { tabs[Library.Desktop].IsChecked = true; Scan(delegate { Talk((made.Count == 1 ? made[0] + " has" : made.Count + " apps have") + " a desktop shortcut now! hit apply, then pin that one to the taskbar if u want it there.", "happy"); }); return; }
+            }
             int n = 0; foreach (string f in files) if (!tiles.Any(t => string.Equals(t.S.Path, f, StringComparison.OrdinalIgnoreCase)) && !lib.Data.Added.Contains(f)) { lib.Data.Added.Add(f); n++; }
             if (n == 0) { Talk("already got " + (files.Length == 1 ? "that one." : "those."), "open"); return; }
             lib.Save(); Scan(delegate { Talk("added " + n + (n == 1 ? " shortcut." : " shortcuts."), "happy"); }); tabs[Library.Added].IsChecked = true;
@@ -1055,6 +1165,7 @@ namespace Sayorcons
             if (Library.Boxed && !IgnoreBox) { Talk("can't do it from here, windows would hide the changes. close me and open sayorcons.exe from file explorer.", "worry"); return; }
             Look snap = Merged();
             List<TileVm> pick = tiles.Where(t => t.Ticked && (t.S.Source != null || (snap.TweakFor(t.Name) != null && snap.TweakFor(t.Name).Image != null))).ToList(); if (pick.Count == 0) return;
+            applying = look.ToRope();
             Dictionary<string, TileVm> by = pick.ToDictionary(t => t.S.Key); Busy(true); foreach (TileVm t in pick) t.ShowReal = true;
             Talk("okie, making " + pick.Count + (pick.Count == 1 ? " icon" : " icons") + "! if windows asks for permission, that's for the shortcuts every user shares.", "open"); Progress(0); Pace(pick.Count);
             ConcurrentDictionary<string, BitmapSource> pics = new ConcurrentDictionary<string, BitmapSource>(); int made = 0;
@@ -1123,6 +1234,8 @@ namespace Sayorcons
             if (on) foreach (TileVm t in pick) if (r != null && r.Done.Contains(t.S.Key)) t.ShowReal = false;
             Chibi c = F<Chibi>("Chibi");
             if (error != null) { Oops(error); return; }
+            try { if (on && r.Done.Count > 0) File.WriteAllText(AppliedFile, applying); else if (!on && !tiles.Any(t => t.S.Themed)) File.Delete(AppliedFile); OwnIcon(); } catch (Exception) { }
+            if (on) MoveOpen();
             string head = on ? "yayyy, " + r.Done.Count + (r.Done.Count == 1 ? " icon" : " icons") + " changed!" : "all good, " + r.Done.Count + (r.Done.Count == 1 ? " original's" : " originals are") + " back.";
             if (r.Failed.Count > 0)
             {
@@ -1133,12 +1246,15 @@ namespace Sayorcons
             if (pick.Any(t => t.S.Group == Library.Taskbar && r.Done.Contains(t.S.Key))) AskTaskbar("the taskbar keeps its old pics till explorer restarts. do it now? open folder windows will close, nothing else does.");
         }
 
+        /// <summary>store apps that are open switch to their new look right away.</summary>
+        void MoveOpen() { List<string> links = tiles.Where(t => t.S.Themed).Select(t => t.S.Path).ToList(); OnSta(delegate { try { Taskbar.MoveOpen(links); } catch (Exception) { } }); }
+
         void AskTaskbar(string text)
         {
             Ask(text, "refresh it", "later", delegate
             {
                 Busy(true); Talk("one sec, the taskbar's gonna blink...", "open");
-                OnSta(delegate { string e = null; try { Library.RestartExplorer(); } catch (Exception x) { e = x.Message; } Dispatcher.BeginInvoke(new Action(delegate { Busy(false); Talk(e == null ? "taskbar's fresh!" + (tiles.Any(t => t.S.Stuck && t.S.Themed) ? " file explorer keeps the normal folder there tho, windows won't let me change that one." : "") : "uh oh, something went wrong: " + e, e == null ? "happy" : "worry"); })); });
+                OnSta(delegate { string e = null; try { Library.RestartExplorer(); } catch (Exception x) { e = x.Message; } Dispatcher.BeginInvoke(new Action(delegate { Busy(false); Talk(e == null ? "taskbar's fresh! if one still has its old pic, unpin it and pin it again." : "uh oh, something went wrong: " + e, e == null ? "happy" : "worry"); })); });
             }, null);
         }
 
@@ -1159,6 +1275,7 @@ namespace Sayorcons
         public static int Main(string[] args)
         {
             if (args.Length == 2 && args[0] == "--set-icons") { try { return Library.RunElevated(args[1]); } catch (Exception) { return -1; } }
+            if (args.Length == 2 && args[0] == "--open") { try { return Taskbar.Open(args[1]); } catch (Exception) { return -1; } }
             bool first; Mutex one = new Mutex(true, "sayorcons-is-open", out first);
             if (!first) { MessageBox.Show("sayorcons is already open!", "sayorcons"); return 0; }
             Application app = new Application();

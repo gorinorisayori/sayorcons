@@ -440,7 +440,7 @@ namespace Sayorcons
             Img res = new Img(N, N);
             bool shaped = s.Shape != "none", plate = shaped && s.BgOn;
             float R = N / 2f * (float)s.PlateSize / 100f * .985f;
-            if (small && shaped) R = Math.Min(N / 2f * .985f, R * 1.06f);
+            if (small && shaped) R = Math.Max(R, Math.Min(N / 2f * .985f, R * 1.06f));
             float unit = N / 256f;
             float[] sdf = shaped ? Sdf(s.Shape, s.Corner, R, N) : null;
 
@@ -574,7 +574,12 @@ namespace Sayorcons
             if (!shaped) nudge = 0; else Room(s.Shape, out nudge);
             if (small && shaped) box *= 1.12f;
             if (art) { box = 2 * R + 2; nudge = 0; }
-            if (!shaped) { box = Math.Min(box, N); if (s.LogoOutline > 0) box = Math.Min(box, N * (.97f - (float)s.LogoOutline * .016f)); }
+            if (!shaped)
+            {
+                // fits the square up to 110, past that it's meant to spill over
+                float extra = N * .98f * Math.Max(0, (float)s.LogoSize - 110) / 100f; box = Math.Min(box - extra, N);
+                if (s.LogoOutline > 0) box = Math.Min(box, N * (.97f - (float)s.LogoOutline * .016f)); box += extra;
+            }
             float k = box / Math.Max(logo.Glyph.W, logo.Glyph.H); if (art) k = box / Math.Min(logo.Glyph.W, logo.Glyph.H);
             int gw = Math.Max(1, (int)Math.Round(logo.Glyph.W * k)), gh = Math.Max(1, (int)Math.Round(logo.Glyph.H * k));
             Img g = Paint(logo, s, logo.Sized(gw, gh), plateL, art, c1, c2);

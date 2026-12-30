@@ -77,6 +77,67 @@ namespace Sayorcons
             finally { Marshal.FinalReleaseComObject(o); }
         }
 
+        /// <summary>makes a new shortcut to a program. appId is the name the taskbar knows the app by: with the same one, windows can show the open app on this shortcut's button.</summary>
+        public static void Make(string file, string exe, string args, IconRef icon, string appId)
+        {
+            object o = new ShellLink();
+            try
+            {
+                IShellLinkW l = (IShellLinkW)o; l.SetPath(exe); if (args != null) l.SetArguments(args); else l.SetWorkingDirectory(Path.GetDirectoryName(exe));
+                if (icon.File != null) l.SetIconLocation(icon.File, icon.Index);
+                if (appId != null) SetAppId((IPropertyStore)o, appId);
+                ((IPersistFile)o).Save(file, true);
+            }
+            finally { Marshal.FinalReleaseComObject(o); }
+        }
+
+        /// <summary>points a shortcut somewhere else and leaves its picture alone.</summary>
+        public static void Retarget(string path, string exe, string args, string appId)
+        {
+            object o = new ShellLink();
+            try { ((IPersistFile)o).Load(path, 2); ((IShellLinkW)o).SetPath(exe); ((IShellLinkW)o).SetArguments(args); SetAppId((IPropertyStore)o, appId); ((IPersistFile)o).Save(path, true); }
+            finally { Marshal.FinalReleaseComObject(o); }
+        }
+
+        public static string GetArgs(string path)
+        {
+            if (IsUrl(path)) return ""; object o = new ShellLink();
+            try { ((IPersistFile)o).Load(path, 0); StringBuilder b = new StringBuilder(2048); ((IShellLinkW)o).GetArguments(b, b.Capacity); return b.ToString(); }
+            finally { Marshal.FinalReleaseComObject(o); }
+        }
+
+        /// <summary>moves a window to the taskbar button with this id.</summary>
+        public static void SetWindowAppId(IntPtr h, string appId)
+        {
+            Guid iid = typeof(IPropertyStore).GUID; object o; if (SHGetPropertyStoreForWindow(h, ref iid, out o) != 0 || o == null) return;
+            try { SetAppId((IPropertyStore)o, appId); } finally { Marshal.FinalReleaseComObject(o); }
+        }
+
+        static void SetAppId(IPropertyStore s, string appId)
+        {
+            PropKey k = new PropKey(); k.Set = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"); k.Id = 5; PropText v = new PropText(); v.Kind = 31; v.Text = Marshal.StringToCoTaskMemUni(appId);
+            try { s.SetValue(ref k, ref v); s.Commit(); } finally { Marshal.FreeCoTaskMem(v.Text); }
+        }
+
+        /// <summary>the name a window told the taskbar to group it under, null if it didn't.</summary>
+        public static string WindowAppId(IntPtr h)
+        {
+            Guid iid = typeof(IPropertyStore).GUID; object o; if (SHGetPropertyStoreForWindow(h, ref iid, out o) != 0 || o == null) return null;
+            PropKey k = new PropKey(); k.Set = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"); k.Id = 5; PropText v = new PropText();
+            try { ((IPropertyStore)o).GetValue(ref k, out v); return v.Kind == 31 ? Marshal.PtrToStringUni(v.Text) : null; }
+            finally { PropVariantClear(ref v); Marshal.FinalReleaseComObject(o); }
+        }
+        [DllImport("shell32")] static extern int SHGetPropertyStoreForWindow(IntPtr h, ref Guid iid, [MarshalAs(UnmanagedType.IUnknown)] out object o);
+        [DllImport("ole32")] static extern int PropVariantClear(ref PropText v);
+
+        [StructLayout(LayoutKind.Sequential, Pack = 4)] struct PropKey { public Guid Set; public uint Id; }
+        [StructLayout(LayoutKind.Sequential)] struct PropText { public ushort Kind, A, B, C; public IntPtr Text, More; }
+        [ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IPropertyStore
+        {
+            void GetCount(out uint n); void GetAt(uint i, out PropKey k); void GetValue(ref PropKey k, out PropText v); void SetValue(ref PropKey k, ref PropText v); void Commit();
+        }
+
         /// <summary>the picture this shortcut shows right now, biggest version there is.</summary>
         public static Img LoadIcon(string path)
         {
@@ -122,12 +183,14 @@ namespace Sayorcons
             void SetShowCmd(int c);
             void GetIconLocation([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder s, int n, out int i);
             void SetIconLocation([MarshalAs(UnmanagedType.LPWStr)] string s, int i);
+            void SetRelativePath([MarshalAs(UnmanagedType.LPWStr)] string s, uint r);
+            void Resolve(IntPtr w, uint flags);
+            void SetPath([MarshalAs(UnmanagedType.LPWStr)] string s);
         }
     }
 
     public sealed class Shortcut
     {
-        public bool Stuck;             // the taskbar ignores this one's icon (file explorer)
         public string Path, Name, Group, Key;
         public bool Themed;
         public Img Source;      // the original icon, never the themed one
@@ -248,9 +311,6 @@ namespace Sayorcons
             return l;
         }
 
-        // windows draws its own folder for this one on the taskbar, whatever the shortcut says
-        const string ExplorerId = "Microsoft.Windows.Explorer";
-
         void Walk(string dir, string group, bool deep, List<Shortcut> l, HashSet<string> seen)
         {
             string[] files, dirs;
@@ -272,7 +332,6 @@ namespace Sayorcons
             if (!seen.Add(f)) return;
             Shortcut s = new Shortcut();
             s.Path = f; s.Group = group; s.Name = System.IO.Path.GetFileNameWithoutExtension(f); s.Key = KeyOf(f);
-            if (group == Taskbar) try { byte[] raw = File.ReadAllBytes(f); s.Stuck = Encoding.Unicode.GetString(raw).Contains(ExplorerId) || Encoding.Unicode.GetString(raw, 1, raw.Length - 1).Contains(ExplorerId); } catch (Exception) { }
             l.Add(s);
         }
 
@@ -280,10 +339,34 @@ namespace Sayorcons
         {
             string saved = System.IO.Path.Combine(Originals, s.Key + ".png");
             bool ours = false;
-            try { ours = IsOurs(ShortcutFile.GetIcon(s.Path).File); } catch (Exception) { }
+            try { string icon = ShortcutFile.GetIcon(s.Path).File; ours = IsOurs(icon); if (ours) { string born = BornWith(s, icon); if (born != null) Adopt(s, born, icon); } } catch (Exception) { }
             s.Themed = ours && Data.Backups.ContainsKey(s.Key);
             if (ours && File.Exists(saved)) { try { s.Source = Imaging.Decode(File.ReadAllBytes(saved), 512); return; } catch (Exception) { } }
             try { s.Source = ShortcutFile.LoadIcon(s.Path); } catch (Exception) { s.Source = null; }
+        }
+
+        /// <summary>
+        /// a shortcut that was pinned or copied from one we already changed: it came with our icon but no original of its own.
+        /// our icon files are named after the shortcut they were made for, so take that one's original.
+        /// </summary>
+        /// <summary>which of our icons it already had when we first saw it, null if we know its real original. (1.1 kept the restyled picture as the original of repinned shortcuts, this catches those too.)</summary>
+        string BornWith(Shortcut s, string icon)
+        {
+            lock (Data) if (!Data.Backups.ContainsKey(s.Key)) return icon;
+            string copy = Copy(s); if (!File.Exists(copy)) return null;
+            string had = ShortcutFile.GetIcon(copy).File; return IsOurs(had) ? had : null;
+        }
+
+        void Adopt(Shortcut s, string born, string icon)
+        {
+            string from = System.IO.Path.GetFileName(born).Split('-')[0], pic = System.IO.Path.Combine(Originals, from + ".png");
+            if (from == s.Key || !File.Exists(pic)) return;
+            Backup p, b = new Backup(); b.Path = s.Path; b.OldIcon = ""; b.OurIcon = icon;
+            lock (Data) if (Data.Backups.TryGetValue(from, out p)) { b.OldIcon = p.OldIcon; b.OldIndex = p.OldIndex; }
+            File.Copy(s.Path, Copy(s), true); File.SetAttributes(Copy(s), FileAttributes.Normal);
+            ShortcutFile.SetIcon(Copy(s), new ShortcutFile.IconRef(b.OldIcon, b.OldIndex));
+            File.Copy(pic, System.IO.Path.Combine(Originals, s.Key + ".png"), true);
+            lock (Data) Data.Backups[s.Key] = b;
         }
 
         // ------------------------------------------------------------ swapping
@@ -336,7 +419,7 @@ namespace Sayorcons
             Save();
         }
 
-        string Copy(Shortcut s) { return System.IO.Path.Combine(Originals, s.Key + System.IO.Path.GetExtension(s.Path).ToLowerInvariant()); }
+        internal string Copy(Shortcut s) { return System.IO.Path.Combine(Originals, s.Key + System.IO.Path.GetExtension(s.Path).ToLowerInvariant()); }
 
         public Result Restore(IList<Shortcut> items, Action<string, bool> step)
         {
@@ -476,9 +559,57 @@ namespace Sayorcons
                 if (!used.Contains(f)) { try { File.Delete(f); } catch (Exception) { } }
         }
 
+        /// <summary>
+        /// the taskbar keeps a note of every pin's shortcut: its size and when it changed. it finds the saved picture with that,
+        /// so with an old note it keeps showing the old picture, even after a restart. this writes the current values in.
+        /// only those 8 bytes per pin change, the length stays the same. returns how many were out of date.
+        /// </summary>
+        public static int FreshNotes(byte[] f, IList<string> links)
+        {
+            int changed = 0;
+            for (int i = 0; i < f.Length - 40; i++)
+            {
+                if (f[i + 2] != 0x32 || f[i + 3] != 0) continue;   // a file entry
+                int len = BitConverter.ToUInt16(f, i); if (len < 40 || len > 600 || i + len > f.Length) continue;
+                string text = Encoding.Unicode.GetString(f, i + 14, len - 14) + "|" + Encoding.Unicode.GetString(f, i + 15, len - 15);
+                byte[] best = null; bool right = false;
+                foreach (string p in links)
+                {
+                    if (text.IndexOf(System.IO.Path.GetFileName(p) + "\0", StringComparison.OrdinalIgnoreCase) < 0) continue;
+                    FileInfo x = new FileInfo(p); DateTime t = x.LastWriteTimeUtc; long two = 20000000; t = t.AddTicks((two - t.Ticks % two) % two);   // saved in steps of 2 seconds, rounded up
+                    byte[] now = new byte[8]; BitConverter.GetBytes((uint)x.Length).CopyTo(now, 0);
+                    BitConverter.GetBytes((ushort)(((t.Year - 1980) << 9) | (t.Month << 5) | t.Day)).CopyTo(now, 4);
+                    BitConverter.GetBytes((ushort)((t.Hour << 11) | (t.Minute << 5) | (t.Second / 2))).CopyTo(now, 6);
+                    if (now.SequenceEqual(f.Skip(i + 4).Take(8))) { right = true; break; }
+                    if (best == null) best = now;
+                }
+                if (!right && best != null) { best.CopyTo(f, i + 4); changed++; }
+            }
+            return changed;
+        }
+
+        static void FreshPins()
+        {
+            List<string> links = new List<string>();
+            foreach (KeyValuePair<string, string> pl in RealPlaces())
+                if (pl.Key == Taskbar && Directory.Exists(pl.Value)) links.AddRange(Directory.GetFiles(pl.Value, "*.lnk", Deep(pl) ? SearchOption.AllDirectories : SearchOption.TopDirectoryOnly));
+            using (Microsoft.Win32.RegistryKey k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Taskband", true))
+            {
+                if (k == null) return;
+                foreach (string v in new string[] { "Favorites", "FavoritesResolve" })
+                {
+                    byte[] old = k.GetValue(v) as byte[]; if (old == null) continue;
+                    byte[] f = (byte[])old.Clone(); if (FreshNotes(f, links) == 0) continue;
+                    Directory.CreateDirectory(DefaultRoot); File.WriteAllBytes(System.IO.Path.Combine(DefaultRoot, "taskbar-" + v + ".bak"), old);
+                    k.SetValue(v, f, Microsoft.Win32.RegistryValueKind.Binary);
+                }
+            }
+        }
+
         /// <summary>the taskbar only re-reads pinned icons when explorer starts.</summary>
         public static void RestartExplorer()
         {
+            try { FreshPins(); } catch (Exception) { }   // worst case the taskbar keeps an old picture
             int me = Process.GetCurrentProcess().SessionId;
             foreach (Process p in Process.GetProcessesByName("explorer"))
             {

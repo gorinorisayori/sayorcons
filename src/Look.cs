@@ -38,7 +38,7 @@ namespace Sayorcons
         // plate
         public string Shape = "rounded";      // see Choices
         public double Corner = 45;
-        public double PlateSize = 90;
+        public double PlateSize = 100;
         public string Color1 = "#34343B";
         public string Color2 = "#151518";
         public double Angle = 90;
@@ -123,11 +123,11 @@ namespace Sayorcons
 
         public static readonly Dictionary<string, double[]> Ranges = new Dictionary<string, double[]>
         {
-            { "Corner", new double[] { 0, 100 } },      { "PlateSize", new double[] { 50, 100 } },
+            { "Corner", new double[] { 0, 100 } },      { "PlateSize", new double[] { 50, 150 } },
             { "Angle", new double[] { 0, 360 } },       { "PlateOpacity", new double[] { 0, 100 } },
             { "AppColor", new double[] { 0, 100 } },    { "Glass", new double[] { 0, 100 } },
             { "PatternOpacity", new double[] { 0, 100 } }, { "PatternSize", new double[] { 8, 50 } },
-            { "LogoSize", new double[] { 25, 110 } },   { "LayerLogo", new double[] { 0, 100 } },
+            { "LogoSize", new double[] { 25, 150 } },   { "LayerLogo", new double[] { 0, 100 } },
             { "Saturation", new double[] { 0, 200 } },  { "Brightness", new double[] { 20, 200 } },
             { "CutOut", new double[] { 0, 100 } }, { "ArtDim", new double[] { 0, 100 } },      { "BorderWidth", new double[] { 0, 10 } },
             { "BorderOpacity", new double[] { 0, 100 } }, { "ShadowSize", new double[] { 0, 100 } },
@@ -163,7 +163,7 @@ namespace Sayorcons
             JavaScriptSerializer js = new JavaScriptSerializer();
             js.MaxJsonLength = MaxRopeBytes;
             StringBuilder b = new StringBuilder();
-            b.Append("{\r\n  \"format\": \"rope\",\r\n  \"version\": 1,\r\n  \"style\": {");
+            b.Append("{\r\n  \"format\": \"rope\",\r\n  \"version\": 2,\r\n  \"style\": {");
             WriteStyle(b, js, inv, "    ");
             b.Append("\r\n  },\r\n  \"icons\": {");
             bool first = true;
@@ -210,7 +210,9 @@ namespace Sayorcons
             if (root == null || !root.TryGetValue("style", out o) || !(o is Dictionary<string, object>))
                 throw new InvalidDataException("that .rope isn't valid, there's no style in it.");
 
-            Look s = ReadStyle((Dictionary<string, object>)o);
+            // version 1 styles left a gap around the icon, so they came out smaller than the original
+            object ver; bool small = !(root.TryGetValue("version", out ver) && ver is int && (int)ver >= 2);
+            Look s = ReadStyle((Dictionary<string, object>)o, small);
             if (root.TryGetValue("icons", out o) && o is Dictionary<string, object>)
             {
                 foreach (KeyValuePair<string, object> kv in (Dictionary<string, object>)o)
@@ -222,14 +224,14 @@ namespace Sayorcons
                     if (d.TryGetValue("cut", out v) && Array.IndexOf(CutChoices, v as string) >= 0) t.Cut = (string)v;
                     if (d.TryGetValue("image", out v)) t.Image = SafeImage(v as string);
                     if (d.TryGetValue("mask", out v)) t.Mask = SafeImage(v as string);
-                    if (d.TryGetValue("style", out v) && v is Dictionary<string, object>) t.Own = ReadStyle((Dictionary<string, object>)v);
+                    if (d.TryGetValue("style", out v) && v is Dictionary<string, object>) t.Own = ReadStyle((Dictionary<string, object>)v, small);
                     if (!t.IsEmpty) s.Icons[kv.Key] = t;
                 }
             }
             return s;
         }
 
-        static Look ReadStyle(Dictionary<string, object> st)
+        static Look ReadStyle(Dictionary<string, object> st, bool small)
         {
             Look s = new Look();
             foreach (FieldInfo f in typeof(Look).GetFields(BindingFlags.Public | BindingFlags.Instance))
@@ -241,6 +243,7 @@ namespace Sayorcons
                     double d;
                     try { d = Convert.ToDouble(v, CultureInfo.InvariantCulture); } catch (Exception) { continue; }
                     if (double.IsNaN(d) || double.IsInfinity(d)) continue;
+                    if (small && f.Name == "PlateSize") d = Math.Min(100, d / .9);
                     double[] r = Ranges[f.Name];
                     f.SetValue(s, Math.Max(r[0], Math.Min(r[1], d)));
                 }
@@ -294,7 +297,7 @@ namespace Sayorcons
             });
             l.Add(new Look
             {
-                Name = "red bow", Shape = "heart", PlateSize = 96, Color1 = "#F2606A", Color2 = "#B9253A", LogoMode = "flat", LogoColor1 = "#FFFFFF",
+                Name = "red bow", Shape = "heart", Color1 = "#F2606A", Color2 = "#B9253A", LogoMode = "flat", LogoColor1 = "#FFFFFF",
                 LogoSize = 60, BorderWidth = 2.5, BorderOpacity = 85, ShadowColor = "#7A1226", ShadowOpacity = 40
             });
             l.Add(new Look
@@ -338,7 +341,7 @@ namespace Sayorcons
             });
             l.Add(new Look
             {
-                Name = "blossom", Shape = "flower", PlateSize = 96, Color1 = "#FFFFFF", Color2 = "#FFB8D4", LogoMode = "flat", LogoColor1 = "#C2417C", LogoSize = 54,
+                Name = "blossom", Shape = "flower", Color1 = "#FFFFFF", Color2 = "#FFB8D4", LogoMode = "flat", LogoColor1 = "#C2417C", LogoSize = 54,
                 BorderColor = "#F58FB8", BorderOpacity = 70, BorderWidth = 2, ShadowColor = "#BB5599", ShadowOpacity = 35, Sparkles = 40
             });
             l.Add(new Look
