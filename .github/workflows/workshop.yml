@@ -1,0 +1,45 @@
+name: workshop check
+
+# looks at every style ppl send in and comments what's wrong. it never merges anything.
+# pull_request_target can comment on other ppl's pull requests, so this must ONLY ever run
+# the checker from this repo. never check out or run files from the pull request in here.
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+  push:
+    paths: ['workshop/**', '.github/**']
+
+permissions: {}
+
+jobs:
+  sent-in:
+    if: github.event_name == 'pull_request_target'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    concurrency:
+      group: rope-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - run: node .github/scripts/check-ropes.js pr
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+  already-in:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: node .github/scripts/check-ropes.js test
+      - run: node .github/scripts/check-ropes.js all
