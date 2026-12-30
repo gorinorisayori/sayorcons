@@ -946,7 +946,7 @@ namespace Sayorcons
             F<Grid>("Share").Visibility = Visibility.Collapsed;
             if (new FileInfo(file).Length > Workshop.MaxRope) { Oops("that .rope is over 4 mb, too big for the workshop. use fewer or smaller own pics."); return; }
             bool pics = l.BackImage != null || l.Icons.Any(k => k.Value.Image != null);
-            Ask("this opens the workshop's github page and the folder with \"" + Path.GetFileName(file) + "\". drag it onto the page and hit propose changes (needs a github account)." + (pics ? "\n\nheads up: ur own pics are inside, and everyone will be able to see them + the names of the apps u changed." : "\n\neveryone can see what u upload, that means the preview pic and the names of any apps u gave their own style, cut or pic."), "open it", "nah", delegate
+            Ask("this opens the workshop's github page and the folder with \"" + Path.GetFileName(file) + "\". drag it onto the page and hit the green button (needs a github account)." + (pics ? "\n\nheads up: ur own pics are inside, and everyone will be able to see them + the names of the apps u changed." : "\n\neveryone can see what u upload, that means the preview pic and the names of any apps u gave their own style, cut or pic."), "open it", "nah", delegate
             {
                 try { System.Diagnostics.Process.Start("explorer.exe", "/select,\"" + file + "\""); System.Diagnostics.Process.Start(Workshop.UploadPage); Talk("drag the file onto the page. once it's accepted it shows up in the workshop!", "happy"); }
                 catch (Exception e) { Oops(e.Message); }
