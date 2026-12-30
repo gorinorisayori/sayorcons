@@ -5,6 +5,6 @@ $root = Split-Path $PSScriptRoot; $fw = "$env:WINDIR\Microsoft.NET\Framework64\v
 Copy-Item "$root\sayorcons.exe" $obj -Force
 & "$fw\csc.exe" /nologo /platform:x64 "/out:$obj\shots.exe" "/r:$obj\sayorcons.exe" "/r:$fw\WPF\PresentationCore.dll" "/r:$fw\WPF\PresentationFramework.dll" "/r:$fw\WPF\WindowsBase.dll" /r:System.Xaml.dll /r:System.Core.dll "$PSScriptRoot\Shots.cs"
 if ($LASTEXITCODE) { throw 'build failed' }
-$run = foreach ($p in $Parts) { $n = $p -replace ',', '-'; $log = "$obj\shots-$n.txt"; @{ Log = $log; P = Start-Process "$obj\shots.exe" "`"$env:TEMP\sayorcons-shots-$n`" `"$Out`" $p" -PassThru -NoNewWindow -RedirectStandardOutput $log -RedirectStandardError "$log.err" } }
-$bad = 0; foreach ($r in $run) { $null = $r.P.Handle; if (-not $r.P.WaitForExit(90000)) { $r.P.Kill(); 'TIMED OUT' ; $bad++ } ; Get-Content $r.Log; Get-Content "$($r.Log).err"; if ($r.P.ExitCode) { $bad++ } }
+$run = foreach ($p in $Parts) { $n = $p -replace ',', '-'; $log = "$obj\shots-$n.txt"; $x = Start-Process "$obj\shots.exe" "`"$env:TEMP\sayorcons-shots-$n`" `"$Out`" $p" -PassThru -NoNewWindow -RedirectStandardOutput $log -RedirectStandardError "$log.err"; $null = $x.Handle; @{ Log = $log; P = $x } }
+$bad = 0; foreach ($r in $run) { if (-not $r.P.WaitForExit(90000)) { $r.P.Kill(); 'TIMED OUT' ; $bad++ } ; Get-Content $r.Log; Get-Content "$($r.Log).err"; if ($r.P.ExitCode -ne 0 -or (Get-Content $r.Log -Tail 1) -ne 'ALL GOOD') { $bad++ } }
 if ($bad) { "$bad parts FAILED"; exit 1 } else { 'EVERYTHING GOOD' }

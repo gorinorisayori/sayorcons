@@ -1138,7 +1138,7 @@ namespace Sayorcons
             Ask(text, "refresh it", "later", delegate
             {
                 Busy(true); Talk("one sec, the taskbar's gonna blink...", "open");
-                OnSta(delegate { string e = null; try { Library.RestartExplorer(); } catch (Exception x) { e = x.Message; } Dispatcher.BeginInvoke(new Action(delegate { Busy(false); Talk(e == null ? "taskbar's fresh!" : "uh oh, something went wrong: " + e, e == null ? "happy" : "worry"); })); });
+                OnSta(delegate { string e = null; try { Library.RestartExplorer(); } catch (Exception x) { e = x.Message; } Dispatcher.BeginInvoke(new Action(delegate { Busy(false); Talk(e == null ? "taskbar's fresh!" + (tiles.Any(t => t.S.Stuck && t.S.Themed) ? " file explorer keeps the normal folder there tho, windows won't let me change that one." : "") : "uh oh, something went wrong: " + e, e == null ? "happy" : "worry"); })); });
             }, null);
         }
 

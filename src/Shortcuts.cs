@@ -127,6 +127,7 @@ namespace Sayorcons
 
     public sealed class Shortcut
     {
+        public bool Stuck;             // the taskbar ignores this one's icon (file explorer)
         public string Path, Name, Group, Key;
         public bool Themed;
         public Img Source;      // the original icon, never the themed one
@@ -172,10 +173,17 @@ namespace Sayorcons
 
         public static string DefaultRoot { get { return System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".sayorcons"); } }
 
+        /// <summary>apps pinned while they were running (like steam) get their shortcut in here, one folder each.</summary>
+        public const string HiddenPins = "ImplicitAppShortcuts";
+        /// <summary>places where the shortcuts sit in folders inside the folder.</summary>
+        public static bool Deep(KeyValuePair<string, string> place) { return place.Key == Start || System.IO.Path.GetFileName(place.Value).Equals(HiddenPins, StringComparison.OrdinalIgnoreCase); }
+
         public static List<KeyValuePair<string, string>> RealPlaces()
         {
             List<KeyValuePair<string, string>> l = new List<KeyValuePair<string, string>>();
-            l.Add(new KeyValuePair<string, string>(Taskbar, System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), @"Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar")));
+            string pins = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), @"Microsoft\Internet Explorer\Quick Launch\User Pinned");
+            l.Add(new KeyValuePair<string, string>(Taskbar, System.IO.Path.Combine(pins, "TaskBar")));
+            l.Add(new KeyValuePair<string, string>(Taskbar, System.IO.Path.Combine(pins, HiddenPins)));
             l.Add(new KeyValuePair<string, string>(Desktop, Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory)));
             l.Add(new KeyValuePair<string, string>(Desktop, Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory)));
             l.Add(new KeyValuePair<string, string>(Start, Environment.GetFolderPath(Environment.SpecialFolder.Programs)));
@@ -235,10 +243,13 @@ namespace Sayorcons
         {
             List<Shortcut> l = new List<Shortcut>();
             HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (KeyValuePair<string, string> pl in Places) Walk(pl.Value, pl.Key, pl.Key == Start, l, seen);
+            foreach (KeyValuePair<string, string> pl in Places) Walk(pl.Value, pl.Key, Deep(pl), l, seen);
             foreach (string p in Data.Added) if (File.Exists(p)) Add(p, Added, l, seen);
             return l;
         }
+
+        // windows draws its own folder for this one on the taskbar, whatever the shortcut says
+        const string ExplorerId = "Microsoft.Windows.Explorer";
 
         void Walk(string dir, string group, bool deep, List<Shortcut> l, HashSet<string> seen)
         {
@@ -261,6 +272,7 @@ namespace Sayorcons
             if (!seen.Add(f)) return;
             Shortcut s = new Shortcut();
             s.Path = f; s.Group = group; s.Name = System.IO.Path.GetFileNameWithoutExtension(f); s.Key = KeyOf(f);
+            if (group == Taskbar) try { byte[] raw = File.ReadAllBytes(f); s.Stuck = Encoding.Unicode.GetString(raw).Contains(ExplorerId) || Encoding.Unicode.GetString(raw, 1, raw.Length - 1).Contains(ExplorerId); } catch (Exception) { }
             l.Add(s);
         }
 

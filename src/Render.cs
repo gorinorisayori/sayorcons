@@ -70,7 +70,7 @@ namespace Sayorcons
                 if (cut != null) { WasCut = true; kept = cut; plate = new float[] { pr, pg, pb }; return; }
             }
             float asp = (float)m.W / m.H;
-            IsArt = asp > .84f && asp < 1.19f && Coverage(m) > .82f;
+            IsArt = asp > .84f && asp < 1.19f && Coverage(m) > .82f && (FillsSquare(m) || Busy(m) > .36f);
             if (cutMode == "cut" || (IsArt && pictures && cutMode != "keep"))
             {
                 SubjectBox b = subjects.GetValue(source, delegate { SubjectBox n = new SubjectBox(); n.Pic = Subject.Cut(m, out n.Sure); return n; });
@@ -115,6 +115,30 @@ namespace Sayorcons
             float s = 0;
             for (int i = 3; i < m.D.Length; i += 4) s += m.D[i];
             return s / (m.W * m.H);
+        }
+
+        /// <summary>how much of it is detail and not flat colour, 0-1. photos are high, drawn icons are low.</summary>
+        public static float Busy(Img m)
+        {
+            int n = 0, busy = 0;
+            for (int y = 2; y < m.H - 2; y += 2)
+                for (int x = 2; x < m.W - 2; x += 2)
+                {
+                    int i = (y * m.W + x) * 4, r = i + 8, d = i + m.W * 8; if (m.D[i + 3] < .9f || m.D[r + 3] < .9f || m.D[d + 3] < .9f) continue;
+                    n++; float e = 0; for (int c = 0; c < 3; c++) e += Math.Abs(m.D[i + c] - m.D[r + c]) + Math.Abs(m.D[i + c] - m.D[d + c]);
+                    if (e > .09f) busy++;
+                }
+            return n == 0 ? 0 : (float)busy / n;
+        }
+
+        /// <summary>a full picture reaches all 4 sides. a folder with a tab on top doesn't.</summary>
+        static bool FillsSquare(Img m)
+        {
+            m = Trim(m, .5f); // soft shadows don't count
+            int ix = m.W / 20, iy = m.H / 20, l = 0, r = 0, t = 0, b = 0;
+            for (int y = 0; y < m.H; y++) { if (m.D[(y * m.W + ix) * 4 + 3] > .5f) l++; if (m.D[(y * m.W + m.W - 1 - ix) * 4 + 3] > .5f) r++; }
+            for (int x = 0; x < m.W; x++) { if (m.D[(iy * m.W + x) * 4 + 3] > .5f) t++; if (m.D[((m.H - 1 - iy) * m.W + x) * 4 + 3] > .5f) b++; }
+            return Math.Min(l, r) > m.H * .6f && Math.Min(t, b) > m.W * .6f;
         }
 
         /// <summary>true for squares, rounded squares and circles. folders, letters and blobs say no.</summary>

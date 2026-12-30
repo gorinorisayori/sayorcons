@@ -13,11 +13,14 @@ static class Shots {
   static void Until(Func<bool> f, int max) { for (int i = 0; i < max / 50 && !f(); i++) Wait(50); }
   static string Said { get { return F<TextBlock>("Talk").Text; } }
 
+  // if sayorcons already restyled the real one, test with the original it kept
+  static string Untouched(string f) { string o = Path.Combine(Library.DefaultRoot, "originals", Library.KeyOf(f) + Path.GetExtension(f).ToLowerInvariant()); return File.Exists(o) ? o : f; }
+
   [STAThread] static int Main(string[] a) {
     outDir = a[1]; Directory.CreateDirectory(outDir); string tmp = a[0]; if (Directory.Exists(tmp)) Directory.Delete(tmp, true);
     Library lib = new Library(Path.Combine(tmp, "data")); lib.AllowAdmin = false; int i = 0;
     if (a.Length > 3) lib.Places.Add(new KeyValuePair<string, string>(Library.Desktop, a[3])); else
-    foreach (KeyValuePair<string, string> p in Library.RealPlaces()) { string d = Path.Combine(tmp, "place" + i++); Directory.CreateDirectory(d); foreach (string f in Directory.GetFiles(p.Value, "*", p.Key == Library.Start ? SearchOption.AllDirectories : SearchOption.TopDirectoryOnly)) if (Library.IsShortcut(f)) File.Copy(f, Path.Combine(d, Path.GetFileName(f)), true); lib.Places.Add(new KeyValuePair<string, string>(p.Key, d)); }
+    foreach (KeyValuePair<string, string> p in Library.RealPlaces()) { string d = Path.Combine(tmp, "place" + i++); Directory.CreateDirectory(d); if (Directory.Exists(p.Value)) foreach (string f in Directory.GetFiles(p.Value, "*", Library.Deep(p) ? SearchOption.AllDirectories : SearchOption.TopDirectoryOnly)) if (Library.IsShortcut(f)) File.Copy(Untouched(f), Path.Combine(d, Path.GetFileName(f)), true); lib.Places.Add(new KeyValuePair<string, string>(p.Key, d)); }
     Application app = new Application(); app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
     w = new MainWindow(lib); w.IgnoreBox = true; w.ShowActivated = false; w.WindowStartupLocation = WindowStartupLocation.Manual; w.Left = -6000; w.Top = 0; w.Width = 1320; w.Height = 850; w.Show(); tmpDir = tmp;
     Until(delegate { return (bool)Get("loaded"); }, 15000); Wait(1200);

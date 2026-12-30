@@ -79,6 +79,7 @@ wanna add urs? [here's how](workshop/README.md).
 
 - it only changes shortcuts (`.lnk` and `.url`), never the programs themselves
 - it can't change the start button or apps that don't have a shortcut. "save icons as pngs" gives u the pics for other tools
+- file explorer's button on the taskbar keeps the normal windows folder, even with a new icon on its shortcut. everywhere else it changes
 - the taskbar shows the new icons after a refresh, there's a button for it. it restarts explorer, so open folder windows close
 - windows asks for permission if a shortcut is shared by every user on the pc
 - it only goes online when u open the workshop, and only talks to github

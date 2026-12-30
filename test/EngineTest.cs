@@ -12,6 +12,9 @@ static class EngineTest
     static void Check(bool ok, string what) { Console.WriteLine((ok ? "ok    " : "FAIL  ") + what); if (!ok) fails++; }
     static string Sha(string f) { using (SHA1 h = SHA1.Create()) return BitConverter.ToString(h.ComputeHash(File.ReadAllBytes(f))); }
 
+    // if sayorcons already restyled the real one, test with the original it kept
+    static string Untouched(string f) { string o = Path.Combine(Library.DefaultRoot, "originals", Library.KeyOf(f) + Path.GetExtension(f).ToLowerInvariant()); return File.Exists(o) ? o : f; }
+
     [STAThread]
     static int Main(string[] a)
     {
@@ -21,8 +24,8 @@ static class EngineTest
         Directory.CreateDirectory(fake);
         int skipped = 0;
         foreach (KeyValuePair<string, string> pl in Library.RealPlaces())
-            foreach (string f in Directory.GetFiles(pl.Value, "*", pl.Key == Library.Start ? SearchOption.AllDirectories : SearchOption.TopDirectoryOnly))
-                if (Library.IsShortcut(f)) { string to = Path.Combine(fake, Path.GetFileName(f)); if (File.Exists(to)) skipped++; else File.Copy(f, to); }
+            if (Directory.Exists(pl.Value)) foreach (string f in Directory.GetFiles(pl.Value, "*", Library.Deep(pl) ? SearchOption.AllDirectories : SearchOption.TopDirectoryOnly))
+                if (Library.IsShortcut(f)) { string to = Path.Combine(fake, Path.GetFileName(f)); if (File.Exists(to)) skipped++; else File.Copy(Untouched(f), to); }
 
         Library lib = new Library(data); lib.AllowAdmin = false;
         lib.Places.Add(new KeyValuePair<string, string>(Library.Desktop, fake));
@@ -34,6 +37,19 @@ static class EngineTest
         Check(use.Count > all.Count * .95, "nearly every shortcut has a readable icon (" + use.Count + "/" + all.Count + ")");
 
         Dictionary<string, string> sha = use.ToDictionary(s => s.Key, s => Sha(s.Path)), target = use.ToDictionary(s => s.Key, s => ShortcutFile.GetTarget(s.Path));
+
+        // a drawn folder isn't a poster: the cut has to leave it whole
+        Img folder = IconReader.Extract(Environment.ExpandEnvironmentVariables(@"%windir%\explorer.exe"), 0);
+        Check(folder != null && !Logo.From(folder, "auto", new Look().CutOut, true).WasCut, "the file explorer folder doesn't get cut up");
+
+        // pins that hide one folder deeper, like steam's
+        string pins = Path.Combine(tmp, "User Pinned"), bar = Path.Combine(pins, "TaskBar"), deep = Path.Combine(pins, Library.HiddenPins); Directory.CreateDirectory(bar); Directory.CreateDirectory(Path.Combine(deep, "d1"));
+        string src = use.First(s => s.Path.EndsWith(".lnk") && File.Exists(ShortcutFile.GetTarget(s.Path) ?? "")).Path, hid = Path.Combine(deep, "d1", "hidden.lnk"); File.Copy(src, hid);
+        List<string> exp = Library.RealPlaces().Where(p => p.Key == Library.Taskbar).Select(p => Path.Combine(p.Value, "File Explorer.lnk")).Where(File.Exists).ToList(); if (exp.Count > 0) File.Copy(exp[0], Path.Combine(bar, "File Explorer.lnk"));
+        Library lp = new Library(Path.Combine(tmp, "data pins")); lp.AllowAdmin = false; lp.Places.Add(new KeyValuePair<string, string>(Library.Taskbar, bar)); lp.Places.Add(new KeyValuePair<string, string>(Library.Taskbar, deep));
+        List<Shortcut> pinned = lp.Scan(); Shortcut h = pinned.FirstOrDefault(s => s.Path == hid); string was = Sha(hid); Check(h != null && h.Group == Library.Taskbar && !h.Stuck, "finds pins hidden one folder deeper");
+        if (h != null) { lp.LoadSource(h); lp.Apply(new[] { new KeyValuePair<Shortcut, byte[]>(h, Renderer.RenderIco(Logo.From(h.Source, "auto", 50, true), new Look(), null)) }, null); bool on = lp.IsOurs(ShortcutFile.GetIcon(hid).File) && ShortcutFile.GetTarget(hid) == ShortcutFile.GetTarget(src); lp.Restore(new[] { h }, null); Check(on && Sha(hid) == was, "hidden pins change and go back byte for byte"); }
+        if (exp.Count > 0) Check(pinned.Any(s => s.Stuck && s.Name == "File Explorer"), "knows file explorer's taskbar icon is stuck");
 
         // apply
         Look look = new Look();
