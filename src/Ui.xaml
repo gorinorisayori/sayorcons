@@ -1,0 +1,444 @@
+<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:l="clr-namespace:Sayorcons;assembly=sayorcons"
+      x:Name="Root" SnapsToDevicePixels="True" UseLayoutRounding="True"
+      TextElement.FontFamily="Segoe UI Variable Text, Segoe UI" TextElement.FontSize="13" TextElement.Foreground="#5C2A45">
+  <Grid.Resources>
+    <SolidColorBrush x:Key="Ink" Color="#5C2A45"/>
+    <SolidColorBrush x:Key="Soft" Color="#80496A"/>
+    <SolidColorBrush x:Key="Hot" Color="#BB5599"/>
+    <SolidColorBrush x:Key="Line" Color="#FFBDE1"/>
+    <SolidColorBrush x:Key="Blue" Color="#2B76BD"/>
+    <SolidColorBrush x:Key="Bow" Color="#C92F45"/>
+    <SolidColorBrush x:Key="Glass" Color="#8CFFFFFF"/>
+    <SolidColorBrush x:Key="GlassUp" Color="#D9FFFFFF"/>
+    <FontFamily x:Key="Round">Arial Rounded MT Bold, Segoe UI Black, Segoe UI</FontFamily>
+    <Geometry x:Key="Heart">M10,18 C4,13 1,9.5 1,6 C1,3 3.2,1 5.7,1 C7.6,1 9.1,2 10,3.6 C10.9,2 12.4,1 14.3,1 C16.8,1 19,3 19,6 C19,9.5 16,13 10,18 Z</Geometry>
+
+    <Style x:Key="Focus">
+      <Setter Property="Control.Template"><Setter.Value><ControlTemplate>
+        <Rectangle Margin="-3" RadiusX="10" RadiusY="10" Stroke="#2B76BD" StrokeThickness="2"/>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+
+    <!-- frosted panel. the blurry dots behind come from FrostLayer -->
+    <Style x:Key="Panel" TargetType="Border">
+      <Setter Property="CornerRadius" Value="16"/>
+      <Setter Property="BorderThickness" Value="1.5"/>
+      <Setter Property="BorderBrush"><Setter.Value>
+        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#FFFFFFFF"/><GradientStop Color="#80FFFFFF" Offset=".5"/><GradientStop Color="#E6FFFFFF" Offset="1"/></LinearGradientBrush>
+      </Setter.Value></Setter>
+      <Setter Property="Background"><Setter.Value>
+        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#B8FFF1F8"/><GradientStop Color="#8CFFD9EB" Offset="1"/></LinearGradientBrush>
+      </Setter.Value></Setter>
+    </Style>
+
+    <Style TargetType="ToolTip">
+      <Setter Property="Background" Value="#FFF7FB"/><Setter Property="Foreground" Value="#5C2A45"/><Setter Property="BorderBrush" Value="#FFBDE1"/><Setter Property="Padding" Value="8,5"/>
+    </Style>
+
+    <Style TargetType="Button">
+      <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+      <Setter Property="Background" Value="{StaticResource Glass}"/>
+      <Setter Property="BorderBrush" Value="#FFFFFF"/>
+      <Setter Property="Padding" Value="12,6"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
+      <Setter Property="Template"><Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Border x:Name="b" CornerRadius="10" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1.5" RenderTransformOrigin=".5,.5">
+            <Border.RenderTransform><ScaleTransform/></Border.RenderTransform>
+            <Grid>
+              <Border x:Name="h" CornerRadius="8.5" Background="#66FFFFFF" Opacity="0"/>
+              <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center" RecognizesAccessKey="False"/>
+            </Grid>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="h" Property="Opacity" Value=".7"/></Trigger>
+            <Trigger Property="IsPressed" Value="True"><Setter TargetName="b" Property="RenderTransform"><Setter.Value><ScaleTransform ScaleX=".97" ScaleY=".97"/></Setter.Value></Setter></Trigger>
+            <Trigger Property="IsEnabled" Value="False"><Setter TargetName="b" Property="Opacity" Value=".45"/></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value></Setter>
+    </Style>
+
+    <Style x:Key="Big" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="FontFamily" Value="{DynamicResource Round}"/>
+      <Setter Property="FontSize" Value="16"/>
+      <Setter Property="Foreground" Value="White"/>
+      <Setter Property="Padding" Value="20,11"/>
+      <Setter Property="Background"><Setter.Value><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#D53C52"/><GradientStop Color="#B9253A" Offset="1"/></LinearGradientBrush></Setter.Value></Setter>
+    </Style>
+
+    <!-- pill choice used for tabs and options -->
+    <Style TargetType="RadioButton">
+      <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Padding" Value="9,5"/>
+      <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
+      <Setter Property="Template"><Setter.Value>
+        <ControlTemplate TargetType="RadioButton">
+          <Border x:Name="b" CornerRadius="9" Background="#01FFFFFF" Padding="{TemplateBinding Padding}">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="False"/>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#8CFFFFFF"/></Trigger>
+            <Trigger Property="IsChecked" Value="True"><Setter TargetName="b" Property="Background" Value="{StaticResource Blue}"/><Setter Property="Foreground" Value="White"/></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value></Setter>
+    </Style>
+
+    <Style TargetType="CheckBox">
+      <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
+      <Setter Property="Template"><Setter.Value>
+        <ControlTemplate TargetType="CheckBox">
+          <StackPanel Orientation="Horizontal" Background="Transparent">
+            <Border x:Name="b" Width="20" Height="20" CornerRadius="6" Background="#E6FFFFFF" BorderBrush="{StaticResource Hot}" BorderThickness="1.5" VerticalAlignment="Center">
+              <Path x:Name="t" Data="{StaticResource Heart}" Fill="White" Stretch="Uniform" Margin="3,3.5,3,2.5" Visibility="Hidden"/>
+            </Border>
+            <ContentPresenter x:Name="c" Margin="8,0,0,0" VerticalAlignment="Center" RecognizesAccessKey="False"/>
+          </StackPanel>
+          <ControlTemplate.Triggers>
+            <Trigger Property="HasContent" Value="False"><Setter TargetName="c" Property="Visibility" Value="Collapsed"/></Trigger>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="{StaticResource Blue}"/></Trigger>
+            <Trigger Property="IsChecked" Value="True"><Setter TargetName="t" Property="Visibility" Value="Visible"/><Setter TargetName="b" Property="Background" Value="{StaticResource Hot}"/></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value></Setter>
+    </Style>
+
+    <Style x:Key="NoLook" TargetType="RepeatButton">
+      <Setter Property="Focusable" Value="False"/><Setter Property="IsTabStop" Value="False"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RepeatButton"><Border Background="{TemplateBinding Background}" CornerRadius="3" Height="{TemplateBinding Height}"/></ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style TargetType="Slider">
+      <Setter Property="IsMoveToPointEnabled" Value="True"/>
+      <Setter Property="SmallChange" Value="1"/><Setter Property="LargeChange" Value="10"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
+      <Setter Property="Template"><Setter.Value>
+        <ControlTemplate TargetType="Slider">
+          <Grid Height="22" Background="Transparent">
+            <Border Height="6" CornerRadius="3" Background="#A6FFFFFF" BorderBrush="#59BB5599" BorderThickness="1" Margin="2,0"/>
+            <Track x:Name="PART_Track">
+              <Track.DecreaseRepeatButton><RepeatButton Style="{StaticResource NoLook}" Command="Slider.DecreaseLarge" Background="#F08FC4" Height="6" Margin="2,0,-8,0"/></Track.DecreaseRepeatButton>
+              <Track.IncreaseRepeatButton><RepeatButton Style="{StaticResource NoLook}" Command="Slider.IncreaseLarge" Background="Transparent" Height="22"/></Track.IncreaseRepeatButton>
+              <Track.Thumb><Thumb><Thumb.Template><ControlTemplate TargetType="Thumb">
+                <Grid Width="20" Height="20" Background="Transparent"><Path x:Name="p" Data="{StaticResource Heart}" Stretch="Uniform" Fill="{StaticResource Hot}" Stroke="White" StrokeThickness="1.6"/></Grid>
+                <ControlTemplate.Triggers>
+                  <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="p" Property="Fill" Value="{StaticResource Bow}"/></Trigger>
+                  <Trigger Property="IsDragging" Value="True"><Setter TargetName="p" Property="Fill" Value="{StaticResource Bow}"/></Trigger>
+                </ControlTemplate.Triggers>
+              </ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
+            </Track>
+          </Grid>
+        </ControlTemplate>
+      </Setter.Value></Setter>
+    </Style>
+
+    <Style TargetType="ScrollBar">
+      <Setter Property="MinWidth" Value="0"/><Setter Property="Width" Value="9"/>
+      <Setter Property="Template"><Setter.Value>
+        <ControlTemplate TargetType="ScrollBar">
+          <Grid Background="#01FFFFFF"><Track x:Name="PART_Track" IsDirectionReversed="True">
+            <Track.DecreaseRepeatButton><RepeatButton Style="{StaticResource NoLook}" Command="ScrollBar.PageUpCommand" Background="Transparent"/></Track.DecreaseRepeatButton>
+            <Track.IncreaseRepeatButton><RepeatButton Style="{StaticResource NoLook}" Command="ScrollBar.PageDownCommand" Background="Transparent"/></Track.IncreaseRepeatButton>
+            <Track.Thumb><Thumb MinHeight="30"><Thumb.Template><ControlTemplate TargetType="Thumb"><Border x:Name="t" CornerRadius="3" Margin="2,0,1,0" Background="#E08DBE"/>
+              <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="t" Property="Background" Value="#BB5599"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
+          </Track></Grid>
+        </ControlTemplate>
+      </Setter.Value></Setter>
+    </Style>
+
+    <Style TargetType="TextBox">
+      <Setter Property="Foreground" Value="{StaticResource Ink}"/><Setter Property="CaretBrush" Value="{StaticResource Hot}"/><Setter Property="SelectionBrush" Value="#F08FC4"/>
+      <Setter Property="Padding" Value="8,5"/>
+      <Setter Property="Template"><Setter.Value>
+        <ControlTemplate TargetType="TextBox">
+          <Border x:Name="b" CornerRadius="10" Background="#B3FFFFFF" BorderBrush="White" BorderThickness="1.5"><ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}"/></Border>
+          <ControlTemplate.Triggers><Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="{StaticResource Blue}"/></Trigger></ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value></Setter>
+    </Style>
+
+    <Style TargetType="ListBox">
+      <Setter Property="Background" Value="Transparent"/><Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+      <Setter Property="ScrollViewer.CanContentScroll" Value="False"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBox"><ScrollViewer Focusable="False" Padding="{TemplateBinding Padding}"><ItemsPresenter/></ScrollViewer></ControlTemplate></Setter.Value></Setter>
+    </Style>
+
+    <Style x:Key="PresetItem" TargetType="ListBoxItem">
+      <Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/><Setter Property="Margin" Value="3,1"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
+        <Border x:Name="b" CornerRadius="11" Padding="6,4" Background="#01FFFFFF" BorderThickness="1.5" BorderBrush="Transparent"><ContentPresenter/></Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#80FFFFFF"/></Trigger>
+          <Trigger Property="IsSelected" Value="True"><Setter TargetName="b" Property="Background" Value="#CCFFFFFF"/><Setter TargetName="b" Property="BorderBrush" Value="{StaticResource Hot}"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+
+    <Style x:Key="TileItem" TargetType="ListBoxItem">
+      <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/><Setter Property="Margin" Value="4"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
+        <Border x:Name="b" CornerRadius="12" Background="#01FFFFFF" BorderThickness="2" BorderBrush="Transparent"><ContentPresenter/></Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#26FF9FC6"/></Trigger>
+          <Trigger Property="IsSelected" Value="True"><Setter TargetName="b" Property="Background" Value="#33FF9FC6"/><Setter TargetName="b" Property="BorderBrush" Value="#FF8FC4"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+
+    <!-- the ddlc polka dots, sharp and blurry -->
+    <DrawingBrush x:Key="Dots" TileMode="Tile" Viewport="0,0,72,72" ViewportUnits="Absolute" Viewbox="0,0,72,72" ViewboxUnits="Absolute">
+      <DrawingBrush.Drawing><GeometryDrawing Brush="#9EFFFFFF"><GeometryDrawing.Geometry><GeometryGroup>
+        <EllipseGeometry Center="18,18" RadiusX="11" RadiusY="11"/><EllipseGeometry Center="54,54" RadiusX="11" RadiusY="11"/>
+      </GeometryGroup></GeometryDrawing.Geometry></GeometryDrawing></DrawingBrush.Drawing>
+    </DrawingBrush>
+    <RadialGradientBrush x:Key="SoftDot"><GradientStop Color="#8CFFFFFF"/><GradientStop Color="#59FFFFFF" Offset=".4"/><GradientStop Color="#00FFFFFF" Offset="1"/></RadialGradientBrush>
+    <DrawingBrush x:Key="BlurDots" TileMode="Tile" Viewport="0,0,72,72" ViewportUnits="Absolute" Viewbox="0,0,72,72" ViewboxUnits="Absolute">
+      <DrawingBrush.Drawing><DrawingGroup>
+        <GeometryDrawing Brush="{StaticResource SoftDot}"><GeometryDrawing.Geometry><EllipseGeometry Center="18,18" RadiusX="18" RadiusY="18"/></GeometryDrawing.Geometry></GeometryDrawing>
+        <GeometryDrawing Brush="{StaticResource SoftDot}"><GeometryDrawing.Geometry><EllipseGeometry Center="54,54" RadiusX="18" RadiusY="18"/></GeometryDrawing.Geometry></GeometryDrawing>
+        <GeometryDrawing Brush="Transparent"><GeometryDrawing.Geometry><RectangleGeometry Rect="0,0,72,72"/></GeometryDrawing.Geometry></GeometryDrawing>
+      </DrawingGroup></DrawingBrush.Drawing>
+    </DrawingBrush>
+  </Grid.Resources>
+
+  <!-- background: the big sayori picture, drifting dots, then a blurred copy that only shows behind panels -->
+  <Image x:Name="BackPic" Stretch="UniformToFill" HorizontalAlignment="Left" VerticalAlignment="Center" IsHitTestVisible="False"/>
+  <Grid x:Name="DotBox" ClipToBounds="True" IsHitTestVisible="False" Opacity=".45">
+    <Rectangle x:Name="DotLayer" Margin="-72" Fill="{StaticResource Dots}"/>
+  </Grid>
+  <Grid x:Name="FrostBox" ClipToBounds="True" IsHitTestVisible="False">
+    <Image x:Name="FrostPic" Stretch="UniformToFill" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+    <Rectangle x:Name="FrostLayer" Margin="-72" Fill="{StaticResource BlurDots}"/>
+  </Grid>
+
+  <Grid Margin="14">
+    <Grid.ColumnDefinitions><ColumnDefinition Width="216"/><ColumnDefinition Width="14"/><ColumnDefinition/><ColumnDefinition Width="14"/><ColumnDefinition Width="326"/></Grid.ColumnDefinitions>
+    <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="30"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+
+    <!-- left: menu -->
+    <Border x:Name="PanelLeft" Style="{StaticResource Panel}" Grid.RowSpan="1">
+      <DockPanel Margin="10,12,10,12">
+        <Grid DockPanel.Dock="Top" Margin="4,0,0,8" Height="44">
+          <l:OutlinedText Text="sayorcons" Size="31" Thickness="4" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+          <Viewbox Width="34" Height="26" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-2,-2,0"><l:Bow/></Viewbox>
+        </Grid>
+        <StackPanel DockPanel.Dock="Bottom" Margin="2,10,2,0">
+          <Button x:Name="BtnShop" Style="{StaticResource Big}" Content="workshop" FontSize="15" Padding="4,8" Margin="0,0,0,7" ToolTip="styles other ppl made"/>
+          <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="6"/><ColumnDefinition/></Grid.ColumnDefinitions>
+            <Button x:Name="BtnOpen" Content="import .rope" Padding="2,6" ToolTip="or just drag .rope files onto the window"/><Button x:Name="BtnSave" Grid.Column="2" Content="export .rope" Padding="2,6" ToolTip="keep this style, save it as a file or share it"/></Grid>
+          <Grid Margin="0,6,0,0"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="6"/><ColumnDefinition/></Grid.ColumnDefinitions>
+            <Button x:Name="BtnUndo" Content="undo" Padding="4,6" ToolTip="ctrl + z"/><Button x:Name="BtnDice" Grid.Column="2" Content="surprise me" Padding="4,6"/></Grid>
+          <Button x:Name="BtnPng" Margin="0,6,0,0" Content="save icons as pngs" Padding="4,6" ToolTip="saves the ticked ones as pictures, for stuff like windhawk or your start button"/>
+        </StackPanel>
+        <Border DockPanel.Dock="Top" CornerRadius="11" Background="#8CFFFFFF" Padding="3" Margin="2,0,2,8"><UniformGrid x:Name="ListTabs" Rows="1"/></Border>
+        <Grid>
+        <ListBox x:Name="RopeList" ItemContainerStyle="{StaticResource PresetItem}" Visibility="Collapsed">
+          <ListBox.ItemTemplate><DataTemplate>
+            <Grid>
+              <StackPanel>
+                <Border CornerRadius="8" Background="#B3201622" Height="58"><Image Source="{Binding Pic}" Height="46"/></Border>
+                <l:OutlinedText Text="{Binding Name}" Size="14" Thickness="2.4" Margin="0,3,0,0" HorizontalAlignment="Left"/>
+                <TextBlock Text="{Binding By}" FontSize="11.5" TextTrimming="CharacterEllipsis" Margin="3,0,0,0" ToolTip="{Binding Info}"/>
+              </StackPanel>
+              <Button Content="&#215;" Tag="{Binding}" Width="24" Height="24" Padding="0,0,0,2" HorizontalContentAlignment="Center" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,3,3,0" Background="#E6FFFFFF" ToolTip="remove from ur ropes"/>
+            </Grid>
+          </DataTemplate></ListBox.ItemTemplate>
+        </ListBox>
+        <TextBlock x:Name="NoRopes" Visibility="Collapsed" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" Margin="10,0" Padding="10" Background="#A6FFFFFF" Text="no ropes yet. drag a .rope in here, hit export .rope to keep one of ur own, or grab some from the workshop"/>
+        <ListBox x:Name="PresetList" ItemContainerStyle="{StaticResource PresetItem}">
+          <ListBox.ItemTemplate><DataTemplate>
+            <StackPanel Orientation="Horizontal">
+              <Image Source="{Binding Pic}" Width="36" Height="36" Margin="0,0,9,0"/>
+              <l:OutlinedText Text="{Binding Name}" Size="16" Thickness="2.6" VerticalAlignment="Center"/>
+            </StackPanel>
+          </DataTemplate></ListBox.ItemTemplate>
+        </ListBox>
+        </Grid>
+      </DockPanel>
+    </Border>
+
+    <!-- middle: icons -->
+    <Border x:Name="PanelMid" Grid.Column="2" Style="{StaticResource Panel}">
+      <DockPanel Margin="12">
+        <DockPanel DockPanel.Dock="Top" LastChildFill="True">
+          <Border DockPanel.Dock="Left" CornerRadius="11" Background="#59FFFFFF" Padding="3"><StackPanel x:Name="Tabs" Orientation="Horizontal"/></Border>
+          <Grid Margin="10,0,0,0" MaxWidth="260" HorizontalAlignment="Stretch">
+            <TextBox x:Name="Search" VerticalAlignment="Center"/>
+            <TextBlock x:Name="SearchHint" Text="find an icon" Foreground="{StaticResource Soft}" Margin="13,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+          </Grid>
+        </DockPanel>
+        <DockPanel DockPanel.Dock="Top" Margin="0,9,0,9">
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+            <TextBlock x:Name="ShowOn" Text="show on" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{StaticResource Soft}"/>
+            <Border CornerRadius="11" Background="#59FFFFFF" Padding="3"><StackPanel x:Name="Backdrops" Orientation="Horizontal"/></Border>
+          </StackPanel>
+          <StackPanel Orientation="Horizontal">
+            <Button x:Name="BtnAll" Content="tick all"/><Button x:Name="BtnNone" Content="untick all" Margin="6,0,0,0"/><Button x:Name="BtnAdd" Content="add shortcut" Margin="6,0,0,0"/>
+          </StackPanel>
+        </DockPanel>
+        <Border x:Name="Stage" CornerRadius="13" BorderBrush="#B3FFFFFF" BorderThickness="1.5">
+          <Grid>
+            <ListBox x:Name="TileList" ItemContainerStyle="{StaticResource TileItem}" Padding="6">
+              <ListBox.ItemsPanel><ItemsPanelTemplate><l:FillWrap Least="116"/></ItemsPanelTemplate></ListBox.ItemsPanel>
+              <ListBox.ItemTemplate><DataTemplate><l:IconTile/></DataTemplate></ListBox.ItemTemplate>
+            </ListBox>
+            <TextBlock x:Name="Empty" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" Foreground="{DynamicResource TileText}" FontSize="15"/>
+          </Grid>
+        </Border>
+      </DockPanel>
+    </Border>
+
+    <!-- right: style editor -->
+    <Border x:Name="PanelRight" Grid.Column="4" Style="{StaticResource Panel}">
+      <DockPanel Margin="12,12,6,12">
+        <Border DockPanel.Dock="Top" CornerRadius="12" Background="#66FFFFFF" Margin="0,0,6,8" Padding="8">
+          <StackPanel>
+            <Grid>
+              <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+              <Border x:Name="BeforeBox" CornerRadius="10" Padding="6"><Image x:Name="PicBefore" Width="40" Height="40"/></Border>
+              <Path Grid.Column="1" Data="{StaticResource Heart}" Fill="{StaticResource Hot}" Width="13" Height="12" Stretch="Uniform" Margin="7,0" VerticalAlignment="Center"/>
+              <Border x:Name="AfterBox" Grid.Column="2" CornerRadius="10" Padding="6"><Image x:Name="PicAfter" Width="62" Height="62"/></Border>
+              <TextBlock x:Name="PickName" Grid.Column="3" Margin="10,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="56" FontWeight="SemiBold"/>
+            </Grid>
+            <Border x:Name="NoteBox" Visibility="Collapsed" CornerRadius="8" Background="#B3FFF1C9" BorderBrush="#E0A93B" BorderThickness="1" Padding="8,5" Margin="0,8,0,0"><TextBlock x:Name="Note" TextWrapping="Wrap" FontSize="12" Foreground="#5A3E08"/></Border>
+            <StackPanel x:Name="PickTools" Margin="0,8,0,0"/>
+          </StackPanel>
+        </Border>
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,6,6">
+          <TextBlock x:Name="EditWhat" Margin="4,0,0,3" FontSize="12" Foreground="{StaticResource Soft}"/>
+          <Border CornerRadius="12" Background="#66FFFFFF" Padding="1,3"><ListBox x:Name="LayerList"/></Border>
+        </StackPanel>
+        <ScrollViewer x:Name="EditScroll" VerticalScrollBarVisibility="Auto" Focusable="False"><Grid x:Name="Editor" Margin="0,0,6,0"/></ScrollViewer>
+      </DockPanel>
+    </Border>
+
+    <!-- bottom: ddlc text box -->
+    <Grid Grid.Row="2" Grid.ColumnSpan="5">
+      <Border x:Name="PanelTalk" CornerRadius="16" BorderBrush="White" BorderThickness="3" MinHeight="106">
+        <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#B3FFD6EA"/><GradientStop Color="#C7FFB9DA" Offset="1"/></LinearGradientBrush></Border.Background>
+        <Grid Margin="140,18,18,14">
+          <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition x:Name="PhotoCol" Width="236"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <StackPanel VerticalAlignment="Center" Margin="0,4,18,0">
+            <TextBlock x:Name="Talk" FontSize="16" TextWrapping="Wrap" LineHeight="23" MinHeight="46"/>
+            <Border x:Name="BarBox" Height="8" CornerRadius="4" Background="#99FFFFFF" Visibility="Collapsed" Margin="0,4,0,0"><Border x:Name="Bar" CornerRadius="4" Background="{StaticResource Hot}" HorizontalAlignment="Left" Width="0"/></Border>
+          </StackPanel>
+          <StackPanel Grid.Column="2" x:Name="TalkButtons" Orientation="Horizontal" VerticalAlignment="Center">
+            <StackPanel VerticalAlignment="Center" Margin="0,0,10,0">
+              <Button x:Name="BtnRestore" Content="put originals back" ToolTip="for the ticked icons"/>
+              <Button x:Name="BtnTaskbar" Content="refresh taskbar" Margin="0,6,0,0" ToolTip="restarts explorer so the taskbar shows the new icons"/>
+            </StackPanel>
+            <Button x:Name="BtnApply" Style="{StaticResource Big}" MinWidth="176"/>
+          </StackPanel>
+        </Grid>
+      </Border>
+      <Border Margin="140,-17,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" CornerRadius="11" Background="#FFF3F9" BorderBrush="White" BorderThickness="2" Padding="18,3,18,5">
+        <l:OutlinedText Text="sayori" Size="18" Thickness="3"/>
+      </Border>
+      <Canvas x:Name="Photos" Width="222" Height="122" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,0,8">
+        <l:Polaroid x:Name="PhotoGolf" Canvas.Left="0" Canvas.Top="14" PicWidth="126" PicHeight="72" Tilt="-6"/>
+        <l:Polaroid x:Name="PhotoBox" Canvas.Left="130" Canvas.Top="-10" PicWidth="80" PicHeight="96" Tilt="5"/>
+      </Canvas>
+      <l:Chibi x:Name="Chibi" Width="112" Height="152" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="16,-60,0,6"/>
+    </Grid>
+  </Grid>
+
+  <!-- brush editor -->
+  <l:CutEditor x:Name="Brush"/>
+
+  <!-- ddlc style question box -->
+  <Grid x:Name="Ask" Visibility="Collapsed" Background="#80FFC9E3">
+    <Border Style="{StaticResource Panel}" Background="#F2FFF3F9" BorderBrush="{StaticResource Line}" BorderThickness="4" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="34,26" MaxWidth="500">
+      <StackPanel>
+        <TextBlock x:Name="AskText" TextWrapping="Wrap" TextAlignment="Center" FontSize="16" LineHeight="23"/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,20,0,0">
+          <Button x:Name="AskYes" Style="{StaticResource Big}" MinWidth="120"/>
+          <Button x:Name="AskNo" Content="nah" MinWidth="100" Margin="12,0,0,0" FontSize="15"/>
+        </StackPanel>
+      </StackPanel>
+    </Border>
+  </Grid>
+
+  <!-- the workshop: community .ropes -->
+  <Grid x:Name="Shop" Visibility="Collapsed" Background="#99FFC9E3">
+    <Border Style="{StaticResource Panel}" Background="#F2FFF3F9" BorderBrush="{StaticResource Line}" BorderThickness="4" MaxWidth="1000" Margin="44,28" Padding="22,16,14,16">
+      <DockPanel>
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,8,12">
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+            <Grid Width="190"><TextBox x:Name="ShopSearch"/><TextBlock x:Name="ShopHint" Text="find a style or creator" Foreground="{StaticResource Soft}" Margin="13,0" VerticalAlignment="Center" IsHitTestVisible="False"/></Grid>
+            <Button x:Name="ShopReload" Content="refresh" Margin="8,0,0,0"/><Button x:Name="ShopClose" Content="close" Margin="6,0,0,0"/>
+          </StackPanel>
+          <StackPanel>
+            <l:OutlinedText Text="workshop" Size="28" Thickness="4" HorizontalAlignment="Left"/>
+            <TextBlock Text="styles other ppl made. get one and it lands in ur ropes" Margin="4,2,0,0" Foreground="{StaticResource Soft}"/>
+          </StackPanel>
+        </DockPanel>
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,12,8,0">
+          <Button x:Name="ShopShare" DockPanel.Dock="Right" Style="{StaticResource Big}" Content="share urs" FontSize="15" Padding="20,9"/>
+          <TextBlock x:Name="ShopInfo" VerticalAlignment="Center" TextWrapping="Wrap" Margin="4,0,14,0" Foreground="{StaticResource Soft}"/>
+        </DockPanel>
+        <ScrollViewer x:Name="ShopScroll" VerticalScrollBarVisibility="Auto" Focusable="False">
+          <StackPanel Margin="0,0,8,0">
+            <l:OutlinedText x:Name="ShopTopHead" Text="featured" Size="17" Thickness="2.8" HorizontalAlignment="Left" Margin="2,0,0,4"/>
+            <ItemsControl x:Name="ShopTop">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><l:FillWrap Least="400"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate><DataTemplate>
+                <Border Margin="4" CornerRadius="14" Background="#FFFFFF" BorderBrush="#FF8FC4" BorderThickness="2.5" Padding="10">
+                  <StackPanel>
+                    <Border CornerRadius="10" Background="#201622" Height="132"><Image Source="{Binding Pic}" Height="100"/></Border>
+                    <Grid Margin="2,8,0,0"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                      <StackPanel Margin="0,0,10,0"><l:OutlinedText Text="{Binding Name}" Size="19" Thickness="3" HorizontalAlignment="Left"/>
+                        <TextBlock Text="{Binding By}" Margin="3,1,0,0" Foreground="{StaticResource Soft}" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Text="{Binding About}" Margin="3,3,0,0" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="36"/></StackPanel>
+                      <Button Grid.Column="1" Style="{StaticResource Big}" Content="{Binding Do}" FontSize="14" Padding="16,8" VerticalAlignment="Center"/></Grid>
+                  </StackPanel>
+                </Border>
+              </DataTemplate></ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <l:OutlinedText x:Name="ShopAllHead" Text="everything else" Size="17" Thickness="2.8" HorizontalAlignment="Left" Margin="2,12,0,4"/>
+            <ItemsControl x:Name="ShopAll">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><l:FillWrap Least="215"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate><DataTemplate>
+                <Border Margin="4" CornerRadius="12" Background="#FFFFFF" BorderBrush="{StaticResource Line}" BorderThickness="2" Padding="8">
+                  <StackPanel ToolTip="{Binding About}">
+                    <Border CornerRadius="8" Background="#201622" Height="76"><Image Source="{Binding Pic}" Height="58"/></Border>
+                    <l:OutlinedText Text="{Binding Name}" Size="14.5" Thickness="2.5" Margin="0,6,0,0" HorizontalAlignment="Left"/>
+                    <DockPanel Margin="2,3,0,0"><Button DockPanel.Dock="Right" Content="{Binding Do}" Padding="11,4" Background="#FFD9EA" BorderBrush="#FF8FC4"/><TextBlock Text="{Binding By}" FontSize="12" VerticalAlignment="Center" Foreground="{StaticResource Soft}" TextTrimming="CharacterEllipsis" Margin="0,0,6,0"/></DockPanel>
+                  </StackPanel>
+                </Border>
+              </DataTemplate></ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </ScrollViewer>
+      </DockPanel>
+    </Border>
+  </Grid>
+
+  <!-- save / share a .rope -->
+  <Grid x:Name="Share" Visibility="Collapsed" Background="#80FFC9E3">
+    <Border Style="{StaticResource Panel}" Background="#F2FFF3F9" BorderBrush="{StaticResource Line}" BorderThickness="4" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="26,20" Width="440">
+      <StackPanel>
+        <l:OutlinedText Text="export .rope" Size="22" Thickness="3.4" HorizontalAlignment="Center"/>
+        <Border CornerRadius="12" Background="#201622" Height="96" Margin="0,12,0,12"><Image x:Name="SharePic" Height="76"/></Border>
+        <TextBlock Text="name" Margin="4,0,0,3"/><TextBox x:Name="ShareName" MaxLength="40"/>
+        <TextBlock Text="made by" Margin="4,9,0,3"/><TextBox x:Name="ShareBy" MaxLength="40"/>
+        <TextBlock Text="what's it like (optional)" Margin="4,9,0,3"/><TextBox x:Name="ShareAbout" MaxLength="200" TextWrapping="Wrap" MinHeight="52"/>
+        <TextBlock x:Name="ShareInfo" TextWrapping="Wrap" FontSize="12" Margin="4,9,4,0" Foreground="{StaticResource Soft}"/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,16,0,0">
+          <Button x:Name="ShareKeep" Style="{StaticResource Big}" Content="add to my ropes" FontSize="14" Padding="14,9"/>
+          <Button x:Name="ShareFile" Content="export file" Margin="8,0,0,0"/>
+          <Button x:Name="ShareNo" Content="nah" Margin="8,0,0,0"/>
+        </StackPanel>
+        <Button x:Name="ShareUp" Content="put it in the workshop" HorizontalAlignment="Center" Margin="0,8,0,0"/>
+      </StackPanel>
+    </Border>
+  </Grid>
+  <Grid x:Name="Viewer" Visibility="Collapsed" Background="#CC3A1A2C" Cursor="Hand"><Border Background="White" Padding="12,12,12,34" CornerRadius="4" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="40"><Image x:Name="ViewerPic" StretchDirection="DownOnly"/></Border></Grid>
+</Grid>

@@ -1,0 +1,4 @@
+*.rope -text
+*.png binary
+*.jpg binary
+*.ico binary
